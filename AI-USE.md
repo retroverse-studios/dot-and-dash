@@ -1,0 +1,44 @@
+# How AI was used to make Dot & Dash
+
+Some people in the Atari 2600 scene would rather not play or support games made with AI. This page is here so they can decide with the facts in front of them. It will be updated as the game is built.
+
+## Where the project is
+
+*Dot & Dash* is two games in the making. The arcade game is an 8K cartridge that plays: a title, a small town of four rooms, parcel jobs against a clock, a map, and a score. The open-world game is a brief and a draft specification. There is a web page, one painting, and no manual, box or label yet.
+
+## What generative AI models did
+
+- **Design.** Drafted the brief ([`BRIEF.md`](BRIEF.md)), the draft specification ([`docs/01-spec.md`](docs/01-spec.md)), the prior-art list and the README, and proposed many of the details in them.
+- **Code.** Wrote all of the 6507 assembly for the look test ([`look-test/`](look-test/)) and the arcade game ([`arcade/`](arcade/)), and the Python tools that turn text drawings of rooms into tables for the cartridge.
+- **Tests.** Ran each build in an emulator with no window, counted the TV lines of every frame, and drove the van by script to check rooms, walls, traffic, people, jobs, the clock and the end of a game.
+- **Pictures.** The rooms, the van, the car and the title's letters were drawn as text and numbers by a model. The painting at the top of the web page was made by a generative image model run on my own machine. [`art/README.md`](art/README.md) has the prompt.
+- **Sound.** Chose the few sound effects' numbers. No one has judged them by ear except me in play.
+- **Site.** Built the web page in [`site/`](site/).
+
+More than one model may be used as the work goes on.
+
+## What I did
+
+I brought the idea and chose what the game is: a courier's van seen from above, rooms that flip at the edges, no ARM chip, the name, the firm, the map on held fire, city limits in place of a town that wraps round, two games in place of one. I played each build of the look test in Stella and said what should change: the van's size when it turns, smaller buildings, people who are given way to, the clock.
+
+I am a long-time watcher of the 2600 scene who makes things with AI. I am not an expert on this machine. The people credited in [`PRIOR-ART.md`](PRIOR-ART.md) are.
+
+When this file was first written I had played the look test but not yet the arcade build, and I had not yet read the code, the specification or the web page through. I will change this paragraph when I have.
+
+## What AI did not make
+
+The tools: the [dasm](https://dasm-assembler.github.io/) assembler, the [Stella](https://stella-emu.github.io/) emulator, and [6502.ts](https://github.com/6502ts/6502.ts) by Christian Speckner, which runs the game on the web page. The games this one learns from, credited with their makers in [`PRIOR-ART.md`](PRIOR-ART.md). No code, text, names, maps or artwork is taken from any of them.
+
+## How the work is checked
+
+- Every build is run in an emulator with no window, and every frame must be 262 TV lines. One frame at the start of each game is 263; the cause is not yet found.
+- Scripted drives check that the van reaches every room, stops at walls and at the town's edge, gives way to people, bumps the car, collects and delivers a parcel, and that three lost parcels end the game.
+- The tool that makes the rooms refuses a town where a road leaves one room and meets a wall in the next.
+- I play the builds in Stella.
+- Nothing has run on a real Atari 2600 yet.
+
+## The project history
+
+The commits carry a co-author line that names the model which helped. Treat the whole of *Dot & Dash* as made with AI help.
+
+More of this kind of work is at [2600.retroverse.studio](https://2600.retroverse.studio/) and [worlds.retroverse.studio](https://worlds.retroverse.studio/), and the way of working is the subject of the book [*Design the Game, Direct the AI*](https://michael-borck.github.io/design-the-game-direct-ai/).

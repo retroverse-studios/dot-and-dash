@@ -1,0 +1,15 @@
+# macOS droppings, and the AppleDouble files exFAT makes
+.DS_Store
+._*
+
+# build output
+build/
+*.lst
+*.sym
+__pycache__/
+
+# the web player's build tools
+site/player-src/node_modules/
+
+# the note the project began from; kept locally until Michael says whether it may be published
+idea.txt

@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dot &amp; Dash: a courier game for the Atari 2600</title>
+<meta name="description" content="Dot & Dash: drive a courier's van round a town of coloured blocks on the Atari 2600. Play the arcade game in your browser. An open-world game is on the way.">
+<meta property="og:title" content="Dot & Dash: Atari 2600">
+<meta property="og:description" content="Drive a courier's van round a town of coloured blocks. Play the arcade game in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="assets/hero.jpg">
+<meta name="theme-color" content="#10122a">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@400;700;800&display=swap">
+<style>
+:root { --night:#10122a; --road:#191c3a; --card:#1f2347; --line:#343a72; --ink:#eef0ff; --soft:#b9bfe8;
+        --van:#fcdc3c; --pink:#ff5fb7; --cyan:#4fd6ff; --green:#62e08a; --orange:#ff9a3c;
+        --disp:'Bungee', Impact, sans-serif; --body:'Nunito', system-ui, sans-serif; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin:0; background:var(--night); color:var(--ink); font:400 1.05rem/1.6 var(--body); }
+a { color:var(--cyan); }
+.wrap { max-width: 1060px; margin: 0 auto; padding: 0 1.25rem; }
+img { max-width:100%; display:block; }
+
+.bar { position:sticky; top:0; z-index:5; background:rgba(16,18,42,.92); border-bottom:1px solid var(--line); }
+.bar .wrap { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding-top:.6rem; padding-bottom:.6rem; flex-wrap:wrap; }
+.brand { font:400 1.15rem/1 var(--disp); color:var(--van); text-decoration:none; letter-spacing:.04em; }
+.brand i { font-style:normal; color:var(--pink); }
+nav { display:flex; gap:1.1rem; flex-wrap:wrap; }
+nav a { color:var(--soft); text-decoration:none; font-weight:700; font-size:.95rem; }
+nav a:hover { color:var(--ink); }
+
+.hero { position:relative; min-height:min(78vh,640px); display:flex; align-items:flex-end;
+        background:#10122a url(assets/hero.jpg) center/cover no-repeat; }
+.hero::before { content:""; position:absolute; inset:0;
+        background:linear-gradient(180deg, rgba(16,18,42,.15) 0%, rgba(16,18,42,.55) 55%, var(--night) 100%); }
+.hero .wrap { position:relative; padding-top:6rem; padding-bottom:2.5rem; width:100%; }
+.pill { display:inline-block; background:rgba(16,18,42,.8); border:1px solid var(--line); border-radius:999px;
+        padding:.3rem .9rem; font-weight:700; font-size:.85rem; color:var(--soft); }
+.pill b { color:var(--green); }
+h1 { font:400 clamp(2.8rem, 9vw, 6rem)/.95 var(--disp); margin:.6rem 0 .4rem; color:var(--van);
+     text-shadow: 0 4px 0 #a2452a, 0 0 28px rgba(252,220,60,.35); }
+h1 i { font-style:normal; color:var(--pink); text-shadow:0 4px 0 #7a1f58; }
+.morse { display:flex; align-items:center; gap:.6rem; margin:.2rem 0 1rem; }
+.morse span { display:block; height:.7rem; background:var(--cyan); border-radius:.35rem; }
+.morse .dot { width:.7rem; } .morse .dash { width:2.6rem; }
+.lede { max-width:40rem; font-size:1.2rem; font-weight:700; color:var(--ink); text-shadow:0 1px 6px #000; }
+.buttons { display:flex; gap:.8rem; flex-wrap:wrap; margin-top:1.2rem; }
+.btn { font:800 1rem/1 var(--body); padding:.8rem 1.2rem; border-radius:.6rem; border:2px solid var(--line);
+       background:var(--card); color:var(--ink); text-decoration:none; cursor:pointer; }
+.btn.go { background:var(--van); border-color:var(--van); color:#1b1500; }
+.btn:disabled { opacity:.5; cursor:default; }
+
+section { padding:3.2rem 0 0; }
+h2 { font:400 1.7rem/1.15 var(--disp); color:var(--ink); margin:0 0 .3rem; }
+h2::before { content:""; display:inline-block; width:.6rem; height:.6rem; border-radius:50%; background:var(--pink); margin-right:.4rem; }
+h2 span::before { content:""; display:inline-block; width:1.9rem; height:.6rem; border-radius:.3rem; background:var(--pink); margin-right:.8rem; }
+.sub { color:var(--soft); margin:.2rem 0 1.4rem; max-width:44rem; }
+h3 { font:800 1.05rem/1.2 var(--body); letter-spacing:.08em; text-transform:uppercase; color:var(--van); margin:1.2rem 0 .5rem; }
+
+.games { display:grid; grid-template-columns:1fr 1fr; gap:1.2rem; }
+@media (max-width:820px) { .games, .player, .shots { grid-template-columns:1fr !important; } }
+.card { background:var(--card); border:1px solid var(--line); border-radius:1rem; padding:1.4rem; }
+.card .tag { font-weight:800; font-size:.8rem; letter-spacing:.1em; text-transform:uppercase; }
+.card.a .tag { color:var(--green); } .card.b .tag { color:var(--orange); }
+.card h3 { font:400 1.5rem/1.1 var(--disp); text-transform:none; letter-spacing:0; margin:.3rem 0 .6rem; }
+.card.b h3 { color:var(--cyan); }
+.card ul { padding-left:1.1rem; margin:.6rem 0 1rem; color:var(--soft); }
+.card li { margin:.25rem 0; }
+
+.player { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:1.5rem; align-items:start; }
+.screen { position:relative; background:#05060f; border:3px solid var(--line); border-radius:1rem; overflow:hidden;
+          aspect-ratio:4/3; outline:none; }
+.screen:focus { border-color:var(--van); }
+.screen canvas { width:100%; height:100%; display:block; }
+.cover { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+         gap:.9rem; padding:1.5rem; text-align:center; background:rgba(5,6,15,.82) url(assets/title.png) center/contain no-repeat; background-blend-mode:darken; }
+.cover[hidden] { display:none; }
+.small { font-size:.9rem; color:var(--soft); }
+table.controls { border-collapse:collapse; width:100%; }
+table.controls td { padding:.35rem .5rem .35rem 0; border-bottom:1px solid var(--line); vertical-align:top; }
+table.controls td:first-child { white-space:nowrap; font-weight:800; color:var(--ink); }
+kbd { background:#0b0d1f; border:1px solid var(--line); border-radius:.3rem; padding:.05rem .4rem; font:700 .85rem var(--body); }
+.switches { display:flex; gap:.5rem; flex-wrap:wrap; }
+.switches .btn { padding:.55rem .8rem; font-size:.9rem; }
+
+.shots { display:grid; grid-template-columns:repeat(3,1fr); gap:1rem; }
+figure { margin:0; } figure img { border:2px solid var(--line); border-radius:.6rem; image-rendering:pixelated; width:100%; }
+figcaption { font-size:.9rem; color:var(--soft); margin-top:.4rem; }
+.list { columns:2; column-gap:2rem; padding-left:1.1rem; color:var(--soft); }
+@media (max-width:640px) { .list { columns:1; } }
+footer { margin-top:3.5rem; border-top:1px solid var(--line); padding:1.6rem 0 2.5rem; color:var(--soft); font-size:.92rem; }
+</style>
+</head>
+<body>
+
+<header class="bar"><div class="wrap">
+  <a class="brand" href="./">Dot <i>&amp;</i> Dash</a>
+  <nav>
+    <a href="#games">The games</a>
+    <a href="#play">Play</a>
+    <a href="#town">The town</a>
+    <a href="#made">How it is made</a>
+    <a href="https://github.com/retroverse-studios/dot-and-dash">GitHub</a>
+  </nav>
+</div></header>
+
+<section class="hero" style="padding:0">
+  <div class="wrap">
+    <div class="pill"><b>Arcade game: play it now</b> · Open world: coming</div>
+    <h1>Dot <i>&amp;</i> Dash</h1>
+    <div class="morse" aria-hidden="true"><span class="dot"></span><span class="dash"></span></div>
+    <p class="lede">A courier game for the Atari 2600. Drive the firm's van round a town of coloured blocks, find the blinking address, and get the parcel there before the clock runs out.</p>
+    <div class="buttons">
+      <a class="btn go" href="#play">Play in your browser</a>
+      <a class="btn" href="dot-and-dash.bin" download>Download the ROM (8K)</a>
+    </div>
+  </div>
+</section>
+
+<div class="wrap">
+
+<section id="games">
+  <h2><span>Two games</span></h2>
+  <p class="sub">One town, told twice: a small arcade cartridge now, and a big one to follow.</p>
+  <div class="games">
+    <div class="card a">
+      <div class="tag">Playable test build</div>
+      <h3>Dot &amp; Dash</h3>
+      <p>The arcade game. Collect a parcel, deliver it, and do it again with less time. Lose three and your shift is over.</p>
+      <ul>
+        <li>A town of four rooms, with city limits</li>
+        <li>Traffic to keep clear of and people to give way to</li>
+        <li>Hold fire for the map</li>
+        <li>Night or day, on the Colour/B&amp;W switch</li>
+        <li>An 8K cartridge, with no extra chips</li>
+      </ul>
+      <a class="btn go" href="#play">Play it</a>
+    </div>
+    <div class="card b">
+      <div class="tag">Coming · in design</div>
+      <h3>The open world</h3>
+      <p>The same firm in a town big enough to get lost in. Nothing here is built yet, and all of it may change.</p>
+      <ul>
+        <li>Dozens of rooms in districts with their own look</li>
+        <li>Named addresses, in words under the picture</li>
+        <li>Pay, vehicles, and a shift from morning to night</li>
+        <li>Ideas on the table: a rival firm, the police, and rumours of something hidden under the town</li>
+      </ul>
+      <a class="btn" href="https://github.com/retroverse-studios/dot-and-dash/blob/main/docs/01-spec.md">Read the draft spec</a>
+    </div>
+  </div>
+</section>
+
+<section id="play">
+  <h2><span>Play the arcade game</span></h2>
+  <p class="sub">This is a test build. It runs in a 2600 emulator in your browser and has not yet run on a real console.</p>
+  <div class="player">
+    <div class="screen" id="screen" tabindex="0" aria-label="The game screen. Click it, then use the arrow keys and Space.">
+      <canvas id="tv"></canvas>
+      <div class="cover" id="cover">
+        <button class="btn go" id="power" type="button">Switch on</button>
+        <span class="small" id="status">Click the screen to use the keys.</span>
+      </div>
+    </div>
+    <div>
+      <h3>Controls</h3>
+      <table class="controls">
+        <tr><td>Arrows</td><td>Drive</td></tr>
+        <tr><td><kbd>Space</kbd></td><td>Fire: start a game. Held while driving, the map</td></tr>
+        <tr><td><kbd>RESET</kbd></td><td>Back to the title</td></tr>
+      </table>
+      <h3>Console</h3>
+      <div class="switches" role="group" aria-label="Console switches">
+        <button class="btn" id="reset" type="button" disabled>RESET</button>
+        <button class="btn" id="daynight" type="button" disabled>Night / day</button>
+        <button class="btn" id="sound" type="button">Sound on</button>
+      </div>
+      <h3>The job</h3>
+      <p class="small">A blinking dash marks an address, and a soft ping sounds while you are in its room. Drive onto it to collect the parcel, then find the next address and drive onto that. The bar at the top is the clock: yellow to collect, green to deliver, red when time is short. Under it are your score and the parcels you can still lose. The van cannot move while it touches a person. On the title, the last score is on the left and the best on the right. A gamepad works too.</p>
+    </div>
+  </div>
+</section>
+
+<section id="town">
+  <h2><span>The town</span></h2>
+  <p class="sub">The 2600 draws its background as 40 blocks across, one colour to a TV line. Here those blocks are buildings, cut into shops and houses by alleys the van cannot fit down. The people are the machine's three small objects: two dots and a dash.</p>
+  <div class="shots">
+    <figure><img src="assets/title.png" alt="The title screen: DOT & DASH in big yellow letters, a small van, two scores, and the words AI HELPED" loading="lazy"><figcaption>The title. The cartridge says how it was made.</figcaption></figure>
+    <figure><img src="assets/town.png" alt="A street seen from above: bands of coloured buildings, a yellow van, a car and two small dots for people" loading="lazy"><figcaption>The main road, with the clock, the score and three lives above.</figcaption></figure>
+    <figure><img src="assets/map.png" alt="Four blue blocks for the town's four rooms, with the van in one and a parcel mark in another" loading="lazy"><figcaption>The map, on held fire. The clock keeps running.</figcaption></figure>
+  </div>
+  <h3>Still to come</h3>
+  <ul class="list">
+    <li>A manual, as the firm's handbook for new drivers</li>
+    <li>Box art and a cartridge label</li>
+    <li>Printable maps of both towns</li>
+    <li>A model of the van to print in 3D</li>
+    <li>More rooms for the arcade town</li>
+    <li>A run on a real Atari 2600</li>
+  </ul>
+</section>
+
+<section id="made">
+  <h2><span>How it is made</span></h2>
+  <p>Dot &amp; Dash is made with the help of generative AI models, under the direction of Michael Borck. The models wrote the design documents, the 6507 assembly, the tools, the tests and this page, and a generative image model painted the picture at the top. Michael chose what the game is and plays each build to decide what changes. <a href="https://github.com/retroverse-studios/dot-and-dash/blob/main/AI-USE.md">AI-USE.md</a> says which parts the models made, what he has and has not yet reviewed, and how the work is checked.</p>
+  <p>The game learns from <em>Adventure</em> by Warren Robinett, <em>Doggone It!</em> by Andrew Pauley, and <em>Rally-X</em> by Namco. No code, names, maps or artwork come from them. <a href="https://github.com/retroverse-studios/dot-and-dash/blob/main/PRIOR-ART.md">The prior-art list</a> has the details.</p>
+  <p>The browser player is <a href="https://github.com/6502ts/6502.ts">6502.ts</a> by Christian Speckner, MIT licence. The code is under the MIT licence and the documents and pictures under CC BY-NC-SA 4.0.</p>
+</section>
+
+</div>
+
+<footer><div class="wrap">
+  Dot &amp; Dash is a <a href="https://2600.retroverse.studio/">RetroVerse Studios</a> game for the Atari 2600, made with the help of generative AI models: <a href="https://github.com/retroverse-studios/dot-and-dash/blob/main/AI-USE.md">how</a>.
+  See also <a href="https://worlds.retroverse.studio/">Cartridge Worlds</a> and the book <a href="https://michael-borck.github.io/design-the-game-direct-ai/"><em>Design the Game, Direct the AI</em></a>.
+  Atari and Atari 2600 are trademarks of their owner, which has no part in this.
+</div></footer>
+
+<script src="player/player.js"></script>
+<script>
+(function () {
+  'use strict';
+  var screen = document.getElementById('screen');
+  var cover = document.getElementById('cover');
+  var power = document.getElementById('power');
+  var status = document.getElementById('status');
+  var reset = document.getElementById('reset');
+  var daynight = document.getElementById('daynight');
+  var sound = document.getElementById('sound');
+  if (!window.DotDashPlayer) {            // the player's script did not arrive
+    power.disabled = true;
+    status.textContent = 'The player did not load. Reload the page to try again.';
+    return;
+  }
+  var player = window.DotDashPlayer.mount({
+    canvas: document.getElementById('tv'),
+    rom: 'dot-and-dash.bin',
+    worker: 'player/worker.js',
+    keys: screen
+  });
+  power.addEventListener('click', function () {
+    power.disabled = true;
+    status.textContent = 'Loading...';
+    player.start().then(function () {
+      cover.hidden = true;
+      reset.disabled = daynight.disabled = false;
+      screen.focus();
+    }).catch(function (e) {
+      power.disabled = false;
+      status.textContent = 'The emulator could not start: ' + e.message;
+    });
+  });
+  // RESET is held while the button is down, as on the console, and for a
+  // tenth of a second at least: the game reads it once a frame.
+  (function () {
+    var since = 0, isDown = false;
+    function down(e) { e.preventDefault(); if (!isDown) { isDown = true; since = Date.now(); player.reset(true); } }
+    function up() {
+      if (!isDown) return;
+      isDown = false;
+      setTimeout(function () { player.reset(false); }, Math.max(0, 100 - (Date.now() - since)));
+      screen.focus();
+    }
+    reset.addEventListener('pointerdown', down);
+    reset.addEventListener('pointerup', up);
+    reset.addEventListener('pointerleave', up);
+    reset.addEventListener('keydown', function (e) { if (e.key === ' ' || e.key === 'Enter') down(e); });
+    reset.addEventListener('keyup', up);
+  })();
+  // The Colour/B&W switch stays where it is put.
+  var flipped = false;
+  daynight.addEventListener('click', function () {
+    flipped = !flipped;
+    player.colour(flipped);
+    screen.focus();
+  });
+  var soundOn = true;
+  sound.addEventListener('click', function () {
+    soundOn = !soundOn;
+    player.sound(soundOn);
+    sound.textContent = soundOn ? 'Sound on' : 'Sound off';
+    screen.focus();
+  });
+  // The arrow keys and Space must not scroll the page while the game has them.
+  screen.addEventListener('keydown', function (e) {
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].indexOf(e.key) !== -1) e.preventDefault();
+  });
+  window.addEventListener('resize', function () { player.resize(); });
+  // tools/check_page.py opens the page with ?on to switch on without a click.
+  if (/[?&]on\b/.test(location.search)) power.click();
+})();
+</script>
+</body>
+</html>

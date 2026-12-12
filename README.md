@@ -1,0 +1,54 @@
+# Dot & Dash
+
+A courier game for the **Atari 2600**. You drive the firm's van round a town of coloured blocks, seen from above, one screen at a time. Find the blinking address, collect the parcel, and deliver it before the clock runs out. No ARM chip in the cartridge.
+
+**Play it:** https://retroverse-studios.github.io/dot-and-dash/
+
+**Status, 2026-12-12:** two games are planned.
+
+| | Where it is |
+| --- | --- |
+| **The arcade game**, an 8K cartridge | Plays as a test build: a title, four rooms with city limits, traffic, people, parcel jobs against a clock that speeds up, a map on held fire, a score and three lives. Not yet run on a real console. [`arcade/`](arcade/) |
+| **The open-world game** | A brief and a draft specification. Nothing built. [`BRIEF.md`](BRIEF.md), [`docs/01-spec.md`](docs/01-spec.md) |
+
+## Read
+
+| File | What |
+| --- | --- |
+| [`BRIEF.md`](BRIEF.md) | The idea, what is settled and why, and what the 2600 can draw |
+| [`docs/01-spec.md`](docs/01-spec.md) | Draft specification for the open-world game. Not agreed |
+| [`arcade/README.md`](arcade/README.md) | The arcade game: how to build, play and check it |
+| [`look-test/README.md`](look-test/README.md) | The first test ROM, kept as it was when the look was judged |
+| [`PRIOR-ART.md`](PRIOR-ART.md) | The games this one learns from, and their makers |
+| [`AI-USE.md`](AI-USE.md) | Which parts generative AI models made, what Michael did, and how the work is checked |
+| [`TODO.md`](TODO.md) | Manual, box, label, maps, a van to print |
+| [`art/README.md`](art/README.md) | The painting and how it was made |
+| [`site/`](site/) | The web page, published to GitHub Pages |
+
+## Build
+
+Needs `dasm`, Python 3 and, to play, Stella. The scripted checks use a Node script kept outside this repo.
+
+```
+cd arcade
+make          build build/dotdash.bin
+make run      play it in Stella
+make publish  copy the ROM to the web page's folder
+```
+
+`python3 tools/check_page.py` opens the web page in headless Chrome, switches the player on and saves a screenshot.
+
+## Related
+
+- [Wake Diver](https://github.com/retroverse-studios/wake-diver), [Long Haul](https://github.com/retroverse-studios/long-haul) and [Last Spur](https://github.com/retroverse-studios/last-spur): sibling cartridges.
+- [Atari Lab Kit](https://github.com/retroverse-studios/atari-lab-kit): the picture, text and test tools the open-world game may be built on.
+
+## Who made this, and how
+
+I have followed the Atari 2600 scene for years, mostly from the edges, and I am not an expert on this machine. The people credited in [`PRIOR-ART.md`](PRIOR-ART.md) are.
+
+Working with generative AI models lets me make things I could not make on my own. The design documents, the code, the tests, the pictures and the web page here were made by generative AI models under my direction. I chose what the game is and I play each build to decide what changes. [`AI-USE.md`](AI-USE.md) says which parts the models made, what I have and have not yet reviewed, and how the work is checked.
+
+## Licence
+
+Code under the MIT licence ([`LICENSE`](LICENSE)). Documents and pictures under CC BY-NC-SA 4.0 ([`LICENSE-DOCS`](LICENSE-DOCS)).
