@@ -1,0 +1,468 @@
+#!/usr/bin/env python3
+"""Build a town of 60 rooms, 10 across and 6 down, from a few drawings.
+
+A room is drawn as its left half, 20 blocks across; the 2600 mirrors it.
+'#' is building, '.' is road. A room is 20 rows of 8 TV lines:
+
+    rows 0-7    a top half, drawn below
+    rows 8-11   the main road, open from side to side in every room
+    rows 12-19  a bottom half, drawn below
+
+A half ends at the room's top or bottom edge in one of three ways: C, a road
+up the middle; D, two roads a third of the way in; X, no road. Two rooms, one
+above the other, meet with the same kind of edge, so every road that leaves
+a room arrives on road. The top and bottom rows of the town have X edges
+there. At the sides the main road runs off the screen and the game stops
+the van: the city limits.
+
+The town is in four districts of 15 rooms, each with its own colours.
+
+A room is kept as 60 bytes: three playfield bytes for each row. The game
+copies them into the cartridge's extra memory when the van enters.
+
+Usage: make_town.py BUILD_DIR   (writes town.inc, colours.inc, lists.inc,
+text.inc there, and town.png beside this tool's folder)
+"""
+import os
+import sys
+
+COLS, HALF, ROWS, STEPS = 20, 8, 20, 4
+ACROSS, DOWN = 10, 6
+TOWN_AT = 0xF100                       # where the rooms start in their bank
+SEED = 2600
+
+EDGE = {"C": "#" * 18 + "..", "D": "########....########", "X": "#" * 20}
+
+# Top halves, top row first. Row 0 is the edge.
+TOPS = {
+    "C": ["""
+##################..
+#######....#######..
+#######.............
+#######.............
+#######.............
+#######....#######..
+#######....#######..
+#######....#######..
+""", """
+##################..
+###.................
+###.................
+###.................
+#.#...#.##...###....
+#.#...#.##...###....
+###.................
+###.................
+""", """
+##################..
+######......######..
+####................
+####................
+####................
+######......######..
+######......######..
+######......######..
+""", """
+##################..
+##################..
+###.................
+###.................
+###.................
+###...####...####...
+##################..
+##################..
+"""],
+    "D": ["""
+########....########
+########....########
+########............
+########............
+########............
+########....########
+########....########
+########....########
+""", """
+########....########
+###.................
+###.................
+###.................
+######.#....###....#
+######.#....###....#
+######.#....###....#
+######.#....###....#
+""", """
+########....########
+########....########
+####................
+####................
+####................
+######......########
+########....########
+########....########
+""", """
+########....########
+###.........########
+###.........########
+###.........########
+###...##....########
+###...##....########
+########....########
+########....########
+"""],
+}
+
+# Bottom halves, top row first. Row 7 is the edge.
+BOTTOMS = {
+    "C": ["""
+##################..
+##################..
+#####...............
+#####...............
+#####...............
+#####....#########..
+#####....#########..
+##################..
+""", """
+########....######..
+########....######..
+########....######..
+###.........######..
+###.........######..
+###.........######..
+#.#...############..
+##################..
+""", """
+######......######..
+######......######..
+####................
+####................
+####................
+####..########......
+##################..
+##################..
+""", """
+##################..
+##..................
+##..................
+##..................
+##...####....####...
+##...####....####...
+##################..
+##################..
+"""],
+    "D": ["""
+########....########
+########....########
+########....########
+###.................
+###.................
+###.................
+########....########
+########....########
+""", """
+########....########
+########....########
+########....########
+###.................
+###.................
+###.................
+######.#....########
+########....########
+""", """
+########....########
+###..............###
+###..............###
+###..............###
+###..####....####..#
+###..####....####..#
+########....########
+########....########
+""", """
+########....########
+########....########
+#####...............
+#####...............
+#####...............
+########....########
+########....########
+########....########
+"""],
+}
+
+# The districts: a name of 12 letters at most, and (first row, hue) bands.
+# The hue is the high digit of a 2600 colour.
+DISTRICTS = [
+    ("OLD TOWN", [(0, 0x5), (3, 0xA), (5, 0x8), (12, 0x2), (15, 0xC), (18, 0x4)]),
+    ("THE DOCKS", [(0, 0x8), (2, 0xA), (5, 0x9), (12, 0x7), (16, 0xB)]),
+    ("THE WORKS", [(0, 0x2), (4, 0x3), (12, 0x1), (16, 0xF)]),
+    ("THE HEIGHTS", [(0, 0x6), (3, 0xC), (6, 0x5), (12, 0xD), (14, 0x6), (17, 0xC)]),
+]
+START = (2, 1)                         # the depot's room: across, down
+
+NIGHT = [[0xC, 0x6, 0x4, 0x2], [0x6, 0x6, 0x6, 0x6], [0xA, 0x4, 0xA, 0x4]]
+DAY = [[0xE, 0xA, 0xA, 0x8], [0xC, 0xC, 0xC, 0xC], [0xE, 0xA, 0xE, 0xA]]
+RIM = 0xE
+DAY_ROAD = 0x04
+WIDTHS = [3, 4, 2, 5, 3]
+
+
+def parse(text, kind, top):
+    rows = text.strip().splitlines()
+    assert len(rows) == HALF, f"{len(rows)} rows, not {HALF}: {text}"
+    for r in rows:
+        assert len(r) == COLS and set(r) <= set("#."), repr(r)
+        assert r[0] == "#", f"a half is open at the side: {r}"
+    edge = rows[0] if top else rows[-1]
+    assert edge == EDGE[kind], f"edge {edge} is not a {kind} edge"
+    return rows
+
+
+def closed(rows, top):
+    """The same half with no road out: for the town's top and bottom rows."""
+    rows = list(rows)
+    rows[0 if top else -1] = EDGE["X"]
+    return rows
+
+
+def rnd(*key):
+    """A fixed number from a key, so the town is the same every build."""
+    h = SEED
+    for k in key:
+        h = (h * 1103515245 + 12345 + k * 7919) & 0x7FFFFFFF
+        h ^= h >> 13
+    return h
+
+
+def district(x, y):
+    return (2 if y >= DOWN // 2 else 0) + (1 if x >= ACROSS // 2 else 0)
+
+
+def alleys(rows, bands):
+    """Cut one-block alleys into each band. Never beside a street."""
+    out = []
+    for r, row in enumerate(rows):
+        b = max(i for i, (first, _) in enumerate(bands) if first <= r)
+        w = WIDTHS[(b + bands[b][1]) % len(WIDTHS)]
+        cells = list(row)
+        if not 8 <= r <= 11:
+            for c in range(1, COLS - 1):
+                if (c + b) % (w + 1) == w and row[c - 1] == row[c] == row[c + 1] == "#":
+                    cells[c] = "."
+        out.append("".join(cells))
+    return out
+
+
+def pf_bytes(row):
+    b = [c == "#" for c in row]
+    pf0 = sum(b[i] << (4 + i) for i in range(4))
+    pf1 = sum(b[4 + i] << (7 - i) for i in range(8))
+    pf2 = sum(b[12 + i] << i for i in range(8))
+    return pf0, pf1, pf2
+
+
+def reaches_road(rows, top):
+    """Can the half's edge road be driven to from the main road? A van needs
+    two blocks' width; this asks only for touching road squares."""
+    grid = [r + r[::-1] for r in rows]
+    start_row, goal_row = (HALF - 1, 0) if top else (0, HALF - 1)
+    seen = {(start_row, c) for c in range(2 * COLS) if grid[start_row][c] == "."}
+    todo = list(seen)
+    while todo:
+        r, c = todo.pop()
+        for rr, cc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+            if 0 <= rr < HALF and 0 <= cc < 2 * COLS and grid[rr][cc] == "." and (rr, cc) not in seen:
+                seen.add((rr, cc))
+                todo.append((rr, cc))
+    goal = [c for c in range(2 * COLS) if grid[goal_row][c] == "."]
+    return all((goal_row, c) in seen for c in goal)
+
+
+def build():
+    tops = {k: [parse(t, k, True) for t in v] for k, v in TOPS.items()}
+    bottoms = {k: [parse(t, k, False) for t in v] for k, v in BOTTOMS.items()}
+    for k in "CD":
+        for h in tops[k]:
+            assert reaches_road(h, True), f"a {k} top's road does not reach the main road"
+        for h in bottoms[k]:
+            assert reaches_road(h, False), f"a {k} bottom's road does not reach the main road"
+
+    # The kind of edge between each room and the one below it.
+    edge = {}
+    for x in range(ACROSS):
+        edge[(x, -1)] = edge[(x, DOWN - 1)] = "X"
+        for y in range(DOWN - 1):
+            n = rnd(x, y, 1) % 100
+            edge[(x, y)] = "C" if n < 45 else "D" if n < 80 else "X"
+    for y in range(DOWN - 1):
+        links = [x for x in range(ACROSS) if edge[(x, y)] != "X"]
+        assert len(links) >= 4, f"only {len(links)} roads between rows {y} and {y + 1}"
+
+    rooms = []
+    for y in range(DOWN):
+        for x in range(ACROSS):
+            up, down = edge[(x, y - 1)], edge[(x, y)]
+            if up == "X":
+                kind = "CD"[rnd(x, y, 2) % 2]
+                pool = tops[kind]
+                top = closed(pool[rnd(x, y, 3) % len(pool)], True)
+            else:
+                pool = tops[up]
+                top = pool[rnd(x, y, 3) % len(pool)]
+            if down == "X":
+                kind = "CD"[rnd(x, y, 4) % 2]
+                pool = bottoms[kind]
+                bottom = closed(pool[rnd(x, y, 5) % len(pool)], False)
+            else:
+                pool = bottoms[down]
+                bottom = pool[rnd(x, y, 5) % len(pool)]
+            rows = top + ["." * COLS] * 4 + bottom
+            assert len(rows) == ROWS
+            rooms.append(rows)
+
+    # Every road that leaves a room arrives on road in the room below.
+    for y in range(DOWN - 1):
+        for x in range(ACROSS):
+            a, b = rooms[y * ACROSS + x], rooms[(y + 1) * ACROSS + x]
+            assert a[-1] == b[0], f"rooms {x},{y} and {x},{y + 1} do not meet"
+    for x in range(ACROSS):
+        assert rooms[x][0] == EDGE["X"] and rooms[(DOWN - 1) * ACROSS + x][-1] == EDGE["X"]
+    return rooms
+
+
+def colour_tables(bands):
+    """Night and day colours for the 96 steps the game counts: index 95 is
+    the top. The town's 20 rows are steps 87 down to 8."""
+    night, day = [], []
+    starts = {first for first, _ in bands}
+    ends = {first - 1 for first, _ in bands} | {ROWS - 1}
+    for y in range(96):
+        row, step = divmod(95 - y, STEPS)
+        r = row - 2
+        if not 0 <= r < ROWS:
+            night.append(0)
+            day.append(0)
+            continue
+        b = max(i for i, (first, _) in enumerate(bands) if first <= r)
+        hue = bands[b][1]
+        n, d = hue << 4 | NIGHT[b % 3][step], hue << 4 | DAY[b % 3][step]
+        if (step == 1 and r in starts) or (step == STEPS - 1 and r in ends):
+            n = d = hue << 4 | RIM                 # a bright rim round a band
+        if step == 0 and r in starts and r > 0:
+            n, d = 0, DAY_ROAD                     # a gap above a band, the road's colour
+        night.append(n)
+        day.append(d)
+    return night, day
+
+
+def table(name, values, per=16):
+    out = []
+    for i in range(0, len(values), per):
+        out.append(("%-9s" % (name if i == 0 else "")) + ".byte " + ",".join("$%02X" % v for v in values[i:i + per]))
+    return out
+
+
+FONT = {
+    " ": "000 000 000 000 000",
+    "A": "010 101 111 101 101", "B": "110 101 110 101 110", "C": "011 100 100 100 011",
+    "D": "110 101 101 101 110", "E": "111 100 110 100 111", "F": "111 100 110 100 100",
+    "G": "011 100 101 101 011", "H": "101 101 111 101 101", "I": "111 010 010 010 111",
+    "J": "001 001 001 101 010", "K": "101 101 110 101 101", "L": "100 100 100 100 111",
+    "M": "101 111 111 101 101", "N": "110 101 101 101 101", "O": "010 101 101 101 010",
+    "P": "110 101 110 100 100", "Q": "010 101 101 110 011", "R": "110 101 110 101 101",
+    "S": "011 100 010 001 110", "T": "111 010 010 010 010", "U": "101 101 101 101 111",
+    "V": "101 101 101 101 010", "W": "101 101 111 111 101", "X": "101 101 010 101 101",
+    "Y": "101 101 010 010 010", "Z": "111 001 010 100 111",
+    "0": "111 101 101 101 111", "1": "010 110 010 010 111", "2": "111 001 111 100 111",
+    "3": "111 001 111 001 111", "4": "101 101 111 001 001", "5": "111 100 111 001 111",
+    "6": "111 100 111 101 111", "7": "111 001 001 001 001", "8": "111 101 111 101 111",
+    "9": "111 101 111 001 111", "/": "001 001 010 100 100",
+}
+ORDER = list(FONT)
+# Message 0 is the count of rooms found; the game writes its two digits.
+MESSAGES = ["ROOMS  00/60", "CITY LIMITS"] + [name for name, _ in DISTRICTS]
+
+
+def main(build_dir):
+    rooms = build()
+    out = ["; Made by tools/make_town.py. Do not edit.",
+           "; 60 rooms of 60 bytes: PF0 for rows 0-19, top row first, then PF1, then PF2."]
+    cut = []
+    for i, rows in enumerate(rooms):
+        bands = DISTRICTS[district(i % ACROSS, i // ACROSS)][1]
+        rows = alleys(rows, bands)
+        cut.append(rows)
+        data = [pf_bytes(r)[k] for k in range(3) for r in rows]
+        out += table("", data, 20)
+    open(os.path.join(build_dir, "town.inc"), "w").write("\n".join(out) + "\n")
+
+    out = ["; Made by tools/make_town.py. Do not edit.",
+           "; A district's colours for each step, by night and by day."]
+    for d, (_, bands) in enumerate(DISTRICTS):
+        night, day = colour_tables(bands)
+        out.append("        align 256")
+        out += table("ColN%d" % d, night) + table("ColD%d" % d, day)
+    out.append("        align 256")
+    out.append("; Which row of the room each step shows.")
+    out += table("RowOf", [min(max((95 - y) // STEPS - 2, 0), ROWS - 1) for y in range(96)])
+    open(os.path.join(build_dir, "colours.inc"), "w").write("\n".join(out) + "\n")
+
+    out = ["; Made by tools/make_town.py. Do not edit."]
+    out += table("RoomLo", [(TOWN_AT + 60 * i) & 255 for i in range(60)])
+    out += table("RoomHi", [(TOWN_AT + 60 * i) >> 8 for i in range(60)])
+    out += table("RoomDist", [district(i % ACROSS, i // ACROSS) for i in range(60)])
+    out += ["ColNLo  .byte <ColN0,<ColN1,<ColN2,<ColN3", "ColNHi  .byte >ColN0,>ColN1,>ColN2,>ColN3",
+            "ColDLo  .byte <ColD0,<ColD1,<ColD2,<ColD3", "ColDHi  .byte >ColD0,>ColD1,>ColD2,>ColD3"]
+    out.append("STARTX  = %d" % START[0])
+    out.append("STARTY  = %d" % START[1])
+    open(os.path.join(build_dir, "lists.inc"), "w").write("\n".join(out) + "\n")
+
+    out = ["; Made by tools/make_town.py. Do not edit.",
+           "; Letters: five rows each, bottom row first, in the top three bits."]
+    for i, ch in enumerate(ORDER):
+        rows = FONT[ch].split()[::-1]
+        out.append(("Glyph   " if i == 0 else "        ") + ".byte " +
+                   ",".join("$%02X" % (int(r, 2) << 5) for r in rows) + "  ; " + ch)
+    out.append("DIGIT0  = %d" % (ORDER.index("0") * 5))
+    out.append("; Messages: 12 letters each, as places in Glyph.")
+    for i, m in enumerate(MESSAGES):
+        assert len(m) <= 12, m
+        m = m.center(12)
+        out.append("Msg%d    .byte %s  ; %s" % (i, ",".join(str(ORDER.index(c) * 5) for c in m), m))
+    out.append("MsgLo   .byte " + ",".join("<Msg%d" % i for i in range(len(MESSAGES))))
+    out.append("MsgHi   .byte " + ",".join(">Msg%d" % i for i in range(len(MESSAGES))))
+    open(os.path.join(build_dir, "text.inc"), "w").write("\n".join(out) + "\n")
+
+    picture(cut, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "town.png"))
+    kinds = len({tuple(r) for r in rooms})
+    print("60 rooms, %d of them different; %d bytes of town" % (kinds, 60 * 60))
+
+
+def picture(rooms, path):
+    """The whole town as one picture, for people. Not used by the game."""
+    try:
+        from PIL import Image
+    except ImportError:
+        return
+    hue_rgb = {0x1: (200, 190, 60), 0x2: (210, 140, 50), 0x3: (210, 110, 60), 0x4: (200, 80, 80),
+               0x5: (200, 80, 160), 0x6: (150, 90, 200), 0x7: (110, 100, 210), 0x8: (80, 110, 210),
+               0x9: (70, 140, 210), 0xA: (70, 170, 200), 0xB: (60, 180, 160), 0xC: (80, 180, 90),
+               0xD: (150, 180, 70), 0xF: (180, 150, 90)}
+    s = 4
+    w, h = 2 * COLS * s, ROWS * s * 2
+    im = Image.new("RGB", (ACROSS * (w + s), DOWN * (h + s)), (40, 40, 48))
+    for i, rows in enumerate(rooms):
+        x0, y0 = (i % ACROSS) * (w + s), (i // ACROSS) * (h + s)
+        bands = DISTRICTS[district(i % ACROSS, i // ACROSS)][1]
+        for r, row in enumerate(rows):
+            b = max(k for k, (first, _) in enumerate(bands) if first <= r)
+            col = hue_rgb[bands[b][1]]
+            for c, ch in enumerate(row + row[::-1]):
+                fill = col if ch == "#" else (16, 16, 20)
+                for yy in range(2 * s):
+                    for xx in range(s):
+                        im.putpixel((x0 + c * s + xx, y0 + r * 2 * s + yy), fill)
+    im.save(path)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])

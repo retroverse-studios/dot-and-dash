@@ -180,15 +180,15 @@ Decided 2026-12-12: a plain 32K cartridge, top-down, with the arcade game's own 
 
 - **Cartridge.** Proposed: the kind called F4SC. Eight banks of 4K, switched by the game, and 128 bytes of extra memory in the cartridge. It is an old Atari format that every flash cart and emulator runs. The arcade game is its 8K cousin.
 - **Why not the lab kit.** The kit needs the 3E kind of cartridge, which most flash carts refuse at the sizes the kit uses. The kit's ready-made text screens (24 letters a line) and fine picture (96 dots across, one colour) go with it. This game draws its own words, 12 letters a line, and its own pictures in playfield blocks and sprites. The kit's test tools can still be used.
-- **Memory.** The console's 128 bytes hold what the arcade game holds, about 80. The cartridge's 128 hold the open world: rooms found (8), money, rank, vehicle, districts, the shift's clock, the job, and the text line's 30 bytes of ready-made letters.
-- **Banks.** Proposed: five for rooms, each with its own copy of the drawing loop; one for the rules; one for the title, options, map, letters and text; one for jobs, names and sound.
+- **Memory.** In the town test the console's 128 bytes hold the game and the text line, and the cartridge's 128 hold the room being shown (60), the map (36) and the line's letters (12). That leaves 20 in the cartridge and about 30 in the console for money, rank, vehicle, districts, the shift's clock and the job. It is enough, but not roomy.
+- **Banks.** The town test uses three of the eight: the drawing loop and colours, the rules, and the town. Because rooms are read from memory, the loop is not copied into each bank. Five banks are free for the title, options, jobs, names, sound and more rules.
 - **The limit that matters** is still the five moving objects: two players, two missiles and the ball.
 
 ### Will 60 rooms fit?
 
 Not as the arcade game stores them. It keeps four tables of 96 entries for each room, 384 bytes, so that the drawing loop does no sums. Five banks would hold about 45 rooms that way.
 
-A room is really 20 or so rows of 3 bytes: about 60 bytes, with colours shared across a district. Stored that way, 60 rooms take under 6K, and 200 would fit. The cost is that on entering a room the game must unpack it into the cartridge's extra memory, or the drawing loop must look each row up. Test ROM 2 finds out which. If neither works, the town is 45 rooms.
+A room is really 20 rows of 3 bytes: 60 bytes, with colours shared across a district. Stored that way, 60 rooms take 3,600 bytes, and 200 would fit. On entering a room the game copies its 60 bytes into the cartridge's extra memory, and the drawing loop looks each row up there. Test ROM 2 proved this on 2026-12-12: the lookup costs one cycle a step, and the loop had four to spare. So 60 rooms fit, and the number of rooms is now a question of how many are worth drawing.
 
 ### What the sibling projects say
 
@@ -202,7 +202,7 @@ Found on 2026-12-12 by reading the lab kit's manual and the shared design notebo
 ## Three test ROMs first
 
 1. **The text line.** Twelve characters under the arcade game's town, changing as the van collects and delivers. **Built 2026-12-12, in `../text-test/`.** It holds 262 lines and the words change with the job. It takes 34 bytes of memory and 16 TV lines of town. Whether it can be read on a television and whether 12 characters is enough are for Michael to judge by playing.
-2. **Sixty rooms.** The room tool makes a town of 10 by 6 from a handful of drawings, stored by row. The van drives all of it, with city limits, and the map fills in. This proves the storage, the bank switching and the map.
+2. **Sixty rooms.** The room tool makes a town of 10 by 6 from a handful of drawings, stored by row. The van drives all of it, with city limits, and the map fills in. **Built 2026-12-12, in `../town-test/`.** Sixty rooms take 3,600 bytes, and one drawing loop serves them all by reading the room from the cartridge's extra memory. Every frame holds 262 lines. Whether it feels like a town is for Michael to judge by playing.
 3. **Two colours across.** Change the playfield's colour once in mid-line, with the join hidden in a road. If it works, the two halves of a room can differ in colour and the mirror shows less.
 
 ## Milestones
