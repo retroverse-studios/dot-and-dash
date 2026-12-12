@@ -17,6 +17,11 @@
         processor 6502
         include "vcs.h"
 
+        ifconst TESTSHIFT
+SHIFT   = 400           ; a test build: a shift of seven seconds
+        else
+SHIFT   = 28800         ; a shift is eight minutes
+        endif
 YTOP    = 87            ; the first step drawn
 YBOT    = 8             ; and the last: 80 steps of two TV lines
 VANH    = 10            ; the van's picture, in steps
@@ -100,9 +105,28 @@ txtCol  ds 1            ; the next byte across to make; 6 when the line is ready
 txtRow  ds 1
 txtLine ds 1
 txtTmp  ds 1
+delD    ds 1            ; parcels delivered this shift, two decimal digits
+lostD   ds 1            ; and lost
+shift   ds 2            ; frames left of the shift
+leave   ds 1            ; 1 this is the last job, 2 the shift is over, 3 Reset
+keep                    ; from here on a new shift leaves memory alone
+opt                     ; the options, in the order of their screen
+optGame ds 1            ; 0 easy, 1 normal, 2 hard, 3 custom
+optClock ds 1           ; 0 long, 1 normal, 2 short, 3 off
+optMark ds 1            ; 0 the map marks the address's room, 1 it does not
+optLight ds 1           ; 0 night, 1 day; the Colour/B&W switch turns it over
+optSound ds 1           ; 0 on, 1 off
+total   ds 2            ; pay over every shift since switching on, four digits
+        if . > $FA
+        echo "Too many variables: the stack needs room"
+        err
+        endif
 
 ; Every bank carries the same few instructions at the same address. Touching
 ; $FFF4 to $FFFB brings in bank 0 to 7, and the new bank's copy carries on.
+ColdBoot  = $FFAC
+ToTitle   = $FFB2
+ToEnd     = $FFB8
 GetName   = $FFBE
 GetRoad   = $FFC7
 ToKernel  = $FFD0
@@ -111,8 +135,14 @@ Boot      = $FFDC
 CopyRoom  = $FFE2
 
         mac STUB
-        org {1}*$1000+$FBE
-        rorg $FFBE
+        org {1}*$1000+$FAC
+        rorg $FFAC
+        bit $FFF9               ; ColdBoot: bank 5 has the title, the options
+        jmp Cold                ; and the end of the shift
+        bit $FFF9               ; ToTitle
+        jmp Title
+        bit $FFF9               ; ToEnd
+        jmp EndShift
         bit $FFF8               ; GetName: bank 4 has the addresses' names.
         lda (ptr),y             ; Fetch one byte
         bit $FFF5
@@ -125,7 +155,7 @@ CopyRoom  = $FFE2
         jmp Kernel
         bit $FFF5               ; ToLogic: bank 1 has the rules
         jmp AfterTown
-        bit $FFF5               ; Boot
+        bit $FFF5               ; Boot: bank 1 starts a shift
         jmp Start
         bit $FFF6               ; CopyRoom: bank 2 has the rooms. Copy
         lda (ptr),y             ; bytes Y down to 0 into the extra memory
@@ -136,8 +166,8 @@ CopyRoom  = $FFE2
         rts
         org {1}*$1000+$FFC
         rorg $FFFC
-        .word Boot
-        .word Boot
+        .word ColdBoot
+        .word ColdBoot
         endm
 
 ; Is the job's address in this room? Leaves X as the address. A test build
@@ -253,10 +283,26 @@ Start:
         cld
         ldx #$FF
         txs
+        lda #2                  ; getting ready takes a while, so it is given
+        sta WSYNC               ; a dark frame of its own
+        sta VBLANK
+        sta VSYNC
+        sta WSYNC
+        sta WSYNC
+        sta WSYNC
         lda #0
-.clr    sta 0,x
+        sta VSYNC
+        lda #19
+        sta T1024T
+        lda #0
+        ldx #keep-1-$80         ; the options and the total are kept
+.clr    sta $80,x
         dex
-        bne .clr
+        bpl .clr
+        lda #<SHIFT
+        sta shift
+        lda #>SHIFT
+        sta shift+1
         ldx #35                 ; no room found yet
 .cm     sta mapW,x
         dex
@@ -304,6 +350,12 @@ Start:
         lda #$FF                ; the district's name comes first
         sta dist
         jsr NewRoom
+.sw     lda INTIM               ; the rest of the dark frame
+        bne .sw
+        ldx #SGAP
+.sg     sta WSYNC
+        dex
+        bne .sg
 
 Frame:
         sta WSYNC               ; so every frame starts at the start of a line
@@ -322,8 +374,39 @@ Frame:
         lda SWCHB
         lsr
         bcs .noreset
-        jmp Start
+        ldx #3                  ; Reset: back to the title
+        stx leave
 .noreset
+        lsr
+        bcs .nosel
+        ldx leave               ; Select: knock off early
+        cpx #2
+        bcs .nosel
+        ldx #2
+        stx leave
+.nosel
+        lda shift               ; the shift runs down
+        ora shift+1
+        beq .shx
+        lda shift
+        bne .shl
+        dec shift+1
+.shl    dec shift
+        lda shift
+        ora shift+1
+        bne .shx
+        lda job                 ; time: a parcel aboard is still delivered
+        bne .last
+        lda #2
+        sta leave
+        bne .shx
+.last   lda #1
+        sta leave
+        ldx #10                 ; LAST JOB
+        jsr Say
+        lda #120
+        sta msgT
+.shx
         lda msgT                ; a message goes back to the count
         beq .nomsg
         dec msgT
@@ -588,7 +671,10 @@ Frame:
         lda #5
         .byte $2C
 .noaddr lda #0
-        sta AUDV1
+        ldy optSound
+        beq .snd1
+        lda #0
+.snd1   sta AUDV1
         lda #4
         sta AUDC1
         lda #7
@@ -647,6 +733,10 @@ Frame:
         ldx dist
         lda SWCHB
         and #8
+        ldy optLight
+        beq .lt
+        eor #8
+.lt     cmp #0
         beq .day
         lda ColNLo,x
         sta colp
@@ -713,7 +803,10 @@ Frame:
         lda sndT
         beq .quiet
         dec sndT
-.quiet  sta AUDV0
+.quiet  ldy optSound
+        beq .snd0
+        lda #0
+.snd0   sta AUDV0
         lda sndC
         sta AUDC0
         lda sndF
@@ -766,12 +859,19 @@ Frame:
         lda bgCol
         sta COLUBK
         jmp ToKernel
+SGAP    = 16                    ; set by measuring
 TOPGAP  = 20                    ; set by measuring
 
 Overscan:
 .owait  lda INTIM
         bne .owait
+        lda leave
+        cmp #2
+        bcs .out
         jmp Frame
+.out    bne .outT
+        jmp ToEnd
+.outT   jmp ToTitle
 
 ; -------------------------------------------------------------------- the map
 ; A block for each room found, 10 across and 6 down. The left half of the
@@ -950,7 +1050,9 @@ Blink:  jsr Unblink
         ldx ry
         ldy rx
         jsr Flip
-.nb1    lda frame
+.nb1    lda optMark
+        bne .nb2
+        lda frame
         and #8
         beq .nb2
         ldx tgt
@@ -1022,6 +1124,8 @@ Roads:  ldx lrow
         lda mapR,x
         and MapMask,y
         bne .ryes
+        lda optMark
+        bne .rnext
         ldx tgt
         lda AddrCol,x
         cmp lcol
@@ -1065,7 +1169,9 @@ Roads:  ldx lrow
         ora MapMid,y
         sta vlW-6,x
 .rnext  dec lcol
-        bpl .rcol
+        bmi .rend
+        jmp .rcol
+.rend
         ldx lrow
         inx
         cpx #6
@@ -1076,7 +1182,15 @@ Roads:  ldx lrow
 
 ; ----------------------------------------------------------------------- jobs
 ; The clock. When it runs out the parcel is lost and another job is offered.
-Clock:  dec tick
+Clock:  ldy optClock
+        cpy #3                  ; OFF
+        beq .ck
+        cpy #0                  ; LONG: one frame in four does not count
+        bne .cgo
+        lda frame
+        and #3
+        beq .ck
+.cgo    dec tick
         bne .ck
         lda unitLen
         sta tick
@@ -1092,6 +1206,12 @@ Clock:  dec tick
         sta sndF
         lda #20
         sta sndT
+        sed
+        clc
+        lda lostD
+        adc #1
+        sta lostD
+        cld
         lda #3                  ; the next job is chosen after the picture
         sta pend
 .ck     rts
@@ -1114,6 +1234,12 @@ JobDone:
         bne .jsnd
 .deliv  jsr Pay
         inc done
+        sed
+        clc
+        lda delD
+        adc #1
+        sta delD
+        cld
         ldx #6                  ; PAID, for two seconds, then the next job
         jsr Say
         lda #120
@@ -1139,7 +1265,11 @@ NextJob:
         sta msgT
         jsr SayJob
         jmp .njd
-.njg    jsr PickGet             ; the line says so when its message is over
+.njg    lda leave               ; that was the last job
+        beq .njp
+        lda #2
+        sta leave
+.njp    jsr PickGet             ; the line says so when its message is over
 .njd    lda mapUp               ; the map is up: its roads are drawn afresh
         beq .njm
         lda #$FF
@@ -1262,7 +1392,16 @@ Pick:   sta job
         lda #8
 .len    tay
         lda ClockLen,y
-        sta unitLen
+        ldx optClock
+        cpx #2                  ; SHORT: a quarter off
+        bne .lset
+        sta tPF1
+        lsr
+        lsr
+        eor #$FF
+        sec
+        adc tPF1
+.lset   sta unitLen
         sta tick
         lda #20
         sta time
@@ -1441,7 +1580,9 @@ Say:    stx msgId
         cpx #6
         beq .paid
         cpx #8
-        bcs .name
+        bcc .said
+        cpx #10
+        bcc .name
 .said   lda #0
         sta txtCol
         rts
@@ -1658,7 +1799,602 @@ ClockLen: .byte 45,69,93,117,141,165,189,213,237
         BANK 4
         include "names.inc"
         STUB 4
+; ===================================================================== bank 5
+; The front of the game: the title, the options, the courier leaving the
+; depot, and the end of the shift. These screens run their own frames here
+; and hand over to bank 1 for the driving.
         BANK 5
+        subroutine              ; this bank's short labels are its own
+        include "front.inc"
+
+scr     = pedX                  ; 0 title, 1 options, 2 leaving, 3 end of shift
+cur     = pedX+1                ; the options line the stick is on
+fvx     = pedX+2                ; the van in the title's street
+fmx     = pedY                  ; and the courier
+fireP   = pedY+1                ; the button as it was last frame
+joyP    = pedY+2                ; and the stick
+go      = pedDir                ; 1 to start the shift
+frow    = txtCol                ; the row of text being made
+
+MANSTOP = 98
+VANX    = 104
+
+Cold:   sei
+        cld
+        ldx #$FF
+        txs
+        lda #0
+.fc     sta 0,x
+        dex
+        bne .fc
+        lda #1                  ; NORMAL
+        sta optGame
+        sta optClock
+Title:  ldx #$FF
+        txs
+        lda #0
+        sta scr
+        jsr FInit
+        jmp FFrame
+EndShift:
+        ldx #$FF
+        txs
+        sed                     ; the shift's pay joins the total
+        clc
+        lda cash+1
+        adc total+1
+        sta total+1
+        lda cash
+        adc total
+        sta total
+        cld
+        jsr FInit
+        lda #3
+        sta scr
+
+FFrame: sta WSYNC
+        lda #2
+        sta VBLANK
+        sta VSYNC
+        sta WSYNC
+        sta WSYNC
+        sta WSYNC
+        lda #0
+        sta VSYNC
+        lda #40                 ; as long as the game's, so the picture
+        sta TIM64T              ; does not jump when one hands over
+        inc frame
+        lda #0
+        sta AUDV0
+        sta AUDV1
+        sta ENAM0
+        sta ENAM1
+        sta ENABL
+        sta COLUBK
+        sta REFP0
+        sta REFP1
+        sta PF0
+        sta PF1
+        sta PF2
+        sta GRP0
+        sta GRP1
+        sta VDELP0
+        sta VDELP1
+        jsr FLogic
+        lda scr
+        lsr
+        bcs .fwait              ; a screen of text places nothing here
+        lda #7                  ; the van, four times as wide
+        sta NUSIZ0
+        lda #0
+        sta NUSIZ1
+        lda fvx
+        ldx #0
+        jsr FPos
+        lda fmx
+        ldx #1
+        jsr FPos
+        sta WSYNC
+        sta HMOVE
+.fwait  lda INTIM
+        bne .fwait
+        sta WSYNC
+        lda #0
+        sta VBLANK
+        lda scr
+        lsr
+        bcc .ftitle
+        jmp TextScreen
+.ftitle jmp TitleScreen
+
+FOver:  sta WSYNC
+        lda #2
+        sta VBLANK
+        lda #35
+        sta TIM64T
+.fo     lda INTIM
+        bne .fo
+        lda go
+        bne .fgo
+        jmp FFrame
+.fgo    jmp Boot                ; bank 1 starts the shift
+
+FInit:  lda #VANX
+        sta fvx
+        lda #40
+        sta fmx
+        lda #0
+        sta go
+        sta fireP
+        sta cur
+        lda SWCHA
+        sta joyP
+        rts
+
+; What the button and the stick ask for.
+FLogic: lda #0
+        sta tPF0                ; 1 on the frame the button goes down
+        lda INPT4
+        and #$80
+        tay
+        bne .fl1
+        lda fireP
+        beq .fl1
+        inc tPF0
+.fl1    sty fireP
+        ldx scr
+        beq .ltitle
+        dex
+        beq .lopts
+        dex
+        beq .lleave
+        lda tPF0                ; the end of the shift: fire for the title
+        beq .lrts
+        jsr FInit
+        lda #0
+        sta scr
+.lrts   rts
+.ltitle lda tPF0
+        beq .lrts
+        inc scr
+        rts
+.lleave lda tPF0                ; fire skips the walk
+        bne .lgo
+        lda fmx
+        cmp #MANSTOP
+        bcs .ldrive
+        lda frame
+        lsr
+        bcc .lrts
+        inc fmx
+        rts
+.ldrive inc fvx
+        inc fvx
+        lda fvx
+        cmp #150
+        bcc .lrts
+.lgo    lda #1
+        sta go
+        rts
+.lopts  lda tPF0
+        beq .lstick
+        inc scr                 ; fire: the courier leaves
+        rts
+.lstick lda SWCHA
+        tay
+        eor joyP
+        and joyP                ; the ways the stick has just been pushed
+        sty joyP
+        ldx cur
+        asl
+        bcs .oright
+        asl
+        bcs .oleft
+        asl
+        bcs .odown
+        asl
+        bcc .lrts
+        dex                     ; up
+        bpl .ocur
+        ldx #0
+.ocur   stx cur
+        rts
+.odown  inx
+        cpx #5
+        bcc .ocur
+        rts
+.oright inc opt,x
+        lda opt,x
+        cmp OptN,x
+        bcc .oset
+        lda #0
+        sta opt,x
+        beq .oset
+.oleft  dec opt,x
+        bpl .oset
+        ldy OptN,x
+        dey
+        sty opt,x
+.oset   cpx #0
+        bne .ocust
+        ldy optGame             ; a level sets the lines below it
+        lda PreClock,y
+        sta optClock
+        lda PreMark,y
+        sta optMark
+        rts
+.ocust  cpx #3                  ; the clock or the mark changed by hand
+        bcs .lrts2
+        lda #3
+        sta optGame
+.lrts2  rts
+OptN:   .byte 3,4,2,2,2
+OptBase: .byte 1,5,9,11,13
+PreClock: .byte 0,1,2
+PreMark: .byte 0,0,1
+
+; ------------------------------------------------------------------ the title
+; The name in big letters, then the depot's street from the side: the depot
+; on the left, the van waiting, and the courier walking out to it.
+TitleScreen:
+        ldx #20
+.t1     sta WSYNC
+        dex
+        bne .t1
+        stx CTRLPF
+        ldx #4
+.nrow   lda NameCol,x
+        sta COLUPF
+        ldy #8
+.nl     sta WSYNC
+        lda Name0,x
+        sta PF0
+        lda Name1,x
+        sta PF1
+        lda Name2,x
+        sta PF2
+        nop
+        nop
+        nop
+        lda Name3,x
+        sta PF0
+        lda Name4,x
+        sta PF1
+        nop
+        nop
+        lda Name5,x
+        sta PF2
+        dey
+        bne .nl
+        dex
+        bpl .nrow
+        sta WSYNC
+        lda #0
+        sta PF0
+        sta PF1
+        sta PF2
+        ldx #28
+.t2     sta WSYNC
+        dex
+        bne .t2
+        lda #4                  ; the depot hides what is behind it
+        sta CTRLPF
+        lda #$94
+        sta COLUPF
+        lda #$9E
+        sta COLUP1
+        lda #<Blank
+        sta ptr
+        lda #>Blank
+        sta ptr+1
+        lda scr                 ; the courier shows only on the walk
+        beq .nomen
+        lda fmx
+        cmp #MANSTOP
+        bcs .nomen
+        lda #<Man0
+        sta ptr
+        lda #>Man0
+        sta ptr+1
+        lda fmx
+        and #4
+        beq .nomen
+        lda #<Man1
+        sta ptr
+.nomen  ldx #39
+.st     sta WSYNC
+        lda #$F0
+        sta PF0
+        lda #$FF
+        sta PF1
+        txa
+        lsr
+        tay
+        lda VanG,y
+        sta GRP0
+        lda (ptr),y
+        sta GRP1
+        lda VanC,y
+        sta COLUP0
+        lda #0
+        sta PF0
+        sta PF1
+        dex
+        bpl .st
+        sta WSYNC
+        lda #$FF                ; the road
+        sta PF0
+        sta PF1
+        sta PF2
+        lda #$06
+        sta COLUPF
+        lda #1
+        sta CTRLPF
+        lda #0
+        sta GRP0
+        sta GRP1
+        sta GRP0                ; and the copy kept behind it
+        sta WSYNC
+        sta WSYNC
+        sta WSYNC
+        lda #0
+        sta PF0
+        sta PF1
+        sta PF2
+        ldx #17                 ; nothing, or PRESS FIRE coming and going
+        lda scr
+        bne .tsay
+        lda frame
+        and #32
+        bne .tsay
+        ldx #16
+.tsay   stx frow
+        lda #$0E
+        sta tCol
+        jsr TextRow
+        ldx #TBOT
+.t3     sta WSYNC
+        dex
+        bne .t3
+        jmp FOver
+TBOT    = 36                    ; set by measuring
+
+NameCol: .byte $1A,$1C,$1E,$2E,$3E
+; Twenty rows of two TV lines, bottom row first.
+VanG:   .byte $66,$66,$FF,$FF,$FF,$FF,$FF,$FF,$F9,$F9,$F9,$FF,$FE,0,0,0,0,0,0,0
+VanC:   .byte $06,$06,$1E,$1E,$1E,$1E,$1E,$1E,$1E,$1E,$1E,$1E,$1E,0,0,0,0,0,0,0
+Man0:   .byte $24,$24,$18,$18,$1B,$3B,$3C,$18,$18,0,0,0,0,0,0,0,0,0,0,0
+Man1:   .byte $18,$18,$18,$18,$1B,$3B,$3C,$18,$18,0,0,0,0,0,0,0,0,0,0,0
+Blank:  .byte 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+
+; ------------------------------------------------------------ a screen of text
+; Seven lines of twelve letters: the options, or the end of the shift.
+TextScreen:
+        ldx #STOP
+.s1     sta WSYNC
+        dex
+        bne .s1
+        stx frow
+.srow   jsr TextRow
+        inc frow
+        lda frow
+        cmp #7
+        bne .srow
+        ldx #SBOT
+.s2     sta WSYNC
+        dex
+        bne .s2
+        jmp FOver
+STOP    = 6
+SBOT    = 13                    ; set by measuring
+
+; The words for row frow of the screen, into the line's twelve letters.
+Fill:   ldx frow
+        lda scr
+        cmp #1
+        beq .fopt
+        cmp #3
+        beq .fend
+        bne .fcopy              ; the title: frow is the words
+.fopt   lda #$08
+        sta tCol
+        txa
+        beq .fhead
+        cpx #6
+        beq .ffoot
+        dex
+        cpx cur
+        bne .fdim
+        lda #$0E                ; the line the stick is on
+        sta tCol
+.fdim   lda OptBase,x
+        clc
+        adc opt,x
+        tax
+        bne .fcopy
+.fhead  lda #$1C
+        sta tCol
+        ldx #0
+        beq .fcopy
+.ffoot  ldx #15
+        bne .fcopy
+.fend   lda #$0C
+        sta tCol
+        lda EndStr,x
+        tax
+        cpx #23
+        bne .fcopy
+        lda total               ; the rank, by the total
+        cmp #$01
+        bcc .fcopy
+        inx
+        cmp #$03
+        bcc .fcopy
+        inx
+        cmp #$06
+        bcc .fcopy
+        inx
+.fcopy  lda FStrLo,x
+        sta ptr
+        lda FStrHi,x
+        sta ptr+1
+        ldy #11
+.fc2    lda (ptr),y
+        sta msgW,y
+        dey
+        bpl .fc2
+        lda scr
+        cmp #3
+        bne .fdone
+        ldx frow                ; the end's numbers
+        dex
+        beq .fdel
+        dex
+        beq .flost
+        dex
+        beq .fpay
+        dex
+        bne .fdone
+        lda total
+        ldy #8
+        jsr PutBCD
+        lda total+1
+        jmp .flow
+.fpay   lda cash
+        ldy #8
+        jsr PutBCD
+        lda cash+1
+        jmp .flow
+.fdel   lda delD
+        jmp .flow
+.flost  lda lostD
+.flow   ldy #10
+        jsr PutBCD
+.fdone  rts
+EndStr: .byte 18,19,20,21,22,23,16
+
+; Two decimal digits of A into the line at letter Y.
+PutBCD: pha
+        lsr
+        lsr
+        lsr
+        lsr
+        tax
+        lda FTimes5,x
+        clc
+        adc #FDIG0
+        sta msgW,y
+        pla
+        and #$0F
+        tax
+        lda FTimes5,x
+        clc
+        adc #FDIG0
+        sta msgW+1,y
+        rts
+FTimes5: .byte 0,5,10,15,20,25,30,35,40,45
+
+; One line of text: fourteen TV lines to make it, then ten to show it.
+        align 256
+TextRow:
+        sta WSYNC
+        lda #17
+        sta TIM64T
+        jsr Fill
+COL     set 0
+        repeat 6
+        ldy msgR+COL*2
+        ldx msgR+COL*2+1
+ROW     set 0
+        repeat 5
+        lda FGlyph+ROW,y
+        ora FGlyphR+ROW,x
+        sta txt+COL*5+ROW
+ROW     set ROW+1
+        repend
+COL     set COL+1
+        repend
+        lda #TEXTX
+        ldx #0
+        jsr FPos
+        lda #TEXTX+8
+        ldx #1
+        jsr FPos
+        sta WSYNC
+        sta HMOVE
+        lda #3                  ; three close copies
+        sta NUSIZ0
+        sta NUSIZ1
+        lda #1
+        sta VDELP0
+        sta VDELP1
+        lda tCol
+        sta COLUP0
+        sta COLUP1
+        lda #4
+        sta txtRow
+        lda #9
+        sta txtLine
+.rw     lda INTIM
+        bne .rw
+        jmp TextDraw
+
+        align 256
+TextDraw:
+.fl     sta WSYNC
+        ldy txtRow
+        lda txt,y
+        sta GRP0
+        lda txt+5,y
+        sta GRP1
+        lda txt+10,y
+        sta GRP0
+        lda txt+25,y
+        sta txtTmp
+        ldx txt+20,y
+        lda txt+15,y
+        ldy txtTmp
+        sta GRP1
+        stx GRP0
+        sty GRP1
+        sta GRP0
+        dec txtLine
+        bmi .fld
+        lda txtLine
+        lsr
+        sta txtRow
+        bpl .fl
+.fld    sta WSYNC
+        lda #0
+        sta GRP0
+        sta GRP1
+        sta GRP0
+        sta VDELP0
+        sta VDELP1
+        rts
+
+; Put object X with its left edge at screen dot A.
+FPos:   clc
+        adc #3
+        cmp #160
+        bcc .fin
+        sbc #160
+.fin    sec
+        sta WSYNC
+.fdiv   sbc #15
+        bcs .fdiv
+        eor #7
+        asl
+        asl
+        asl
+        asl
+        sta HMP0,x
+        sta RESP0,x
+        rts
+        if >.fl != >.
+        echo "The front's text crosses a page"
+        err
+        endif
         STUB 5
         BANK 6
         STUB 6

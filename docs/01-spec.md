@@ -209,7 +209,7 @@ Found on 2026-12-12 by reading the lab kit's manual and the shared design notebo
 
 1. The three test ROMs.
 2. Jobs in the town: named addresses, the map, the clock, pay as a number. **Built 2026-12-12, in `../open-world/`**, across all four districts, not one. Michael chose to skip test ROM 3 for now. Checked by program; the clocks and the pay are first guesses for him to judge by playing.
-3. Title, options and end of shift. The three levels and Custom.
+3. Title, options and end of shift. The three levels and Custom. **Built 2026-12-12.** The options have five lines, not eight: COMPASS, TRAFFIC and WEATHER wait until they do something. CLOCK is LONG, NORMAL, SHORT or OFF and scales the distance-based clock Michael called fair. MAP is ON or OFF for the address's mark. A shift is eight minutes; Select ends it early. See `../open-world/README.md`.
 4. Shift: the four times of day, rain, people in the alleys.
 5. Money: vehicles and districts. The other three districts.
 6. Saving. The manual, as the firm's second handbook.

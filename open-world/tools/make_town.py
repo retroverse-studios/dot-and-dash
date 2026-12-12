@@ -381,7 +381,7 @@ ORDER = list(FONT)
 # Message 0 is the count of rooms found; the game writes its two digits.
 # Messages 0 and 6 have numbers the game writes in; 8 and 9 take a name.
 MESSAGES = ["CASH    0000", "CITY LIMITS"] + [name for name, _ in DISTRICTS] + \
-           ["PAID      00", "TOO LATE", "GET         ", " TO         "]
+           ["PAID      00", "TOO LATE", "GET         ", " TO         ", "LAST JOB"]
 
 # Forty addresses, ten to a district. Eight letters at most.
 NAMES = [
@@ -432,6 +432,59 @@ def addresses(rooms):
             out.append((name, i, c * 4, 87 - 4 * r - 2))
     return out
 
+
+
+# The title, options and end-of-shift screens' words, 12 letters each.
+FRONT = [
+    "OPTIONS",
+    "GAME    EASY", "GAME  NORMAL", "GAME    HARD", "GAME  CUSTOM",
+    "CLOCK   LONG", "CLOCK NORMAL", "CLOCK  SHORT", "CLOCK    OFF",
+    "MAP MARK  ON", "MAP MARK OFF",
+    "LIGHT  NIGHT", "LIGHT    DAY",
+    "SOUND     ON", "SOUND    OFF",
+    "FIRE  STARTS", "PRESS FIRE", "",
+    "SHIFT OVER", "DELIVERED 00", "LOST      00", "PAY     0000", "TOTAL   0000",
+    "RANK TRAINEE", "RANK  DRIVER", "RANK  SENIOR", "RANK PARTNER",
+]
+NAME = "DOT & DASH"
+AMP = "010 101 010 101 011"
+
+
+def half(bits):
+    """20 blocks to the three playfield registers."""
+    pf0 = sum(bits[i] << (4 + i) for i in range(4))
+    pf1 = sum(bits[4 + i] << (7 - i) for i in range(8))
+    pf2 = sum(bits[12 + i] << i for i in range(8))
+    return pf0, pf1, pf2
+
+
+def front(build_dir):
+    """The front screens' letters and words, for their own bank."""
+    out = ["; Made by tools/make_town.py. Do not edit.",
+           "; Letters: five rows each, bottom row first. FGlyph has them in the top",
+           "; three bits, FGlyphR four bits to the right, for a line's second letter."]
+    for label, shift in (("FGlyph", 5), ("FGlyphR", 1)):
+        for i, ch in enumerate(ORDER):
+            rows = FONT[ch].split()[::-1]
+            out.append(("%-8s" % (label if i == 0 else "")) + ".byte " +
+                       ",".join("$%02X" % (int(r, 2) << shift) for r in rows) + "  ; " + ch)
+    out.append("FDIG0   = %d" % (ORDER.index("0") * 5))
+    for i, m in enumerate(FRONT):
+        assert len(m) <= 12, m
+        m = m if len(m) == 12 else m.center(12)
+        out.append("FStr%-2d  .byte %s  ; %s" % (i, ",".join(str(ORDER.index(c) * 5) for c in m), m))
+    out.append("FStrLo  .byte " + ",".join("<FStr%d" % i for i in range(len(FRONT))))
+    out.append("FStrHi  .byte " + ",".join(">FStr%d" % i for i in range(len(FRONT))))
+    out.append("; The name in big letters: five rows, bottom row first, six bytes across.")
+    rows = []
+    for r in range(5):
+        bits = []
+        for ch in NAME:
+            bits += [int(b) for b in (AMP if ch == "&" else FONT[ch]).split()[r]] + [0]
+        rows.append(half(bits[:20]) + half(bits[20:]))
+    for i in range(6):
+        out.append("Name%d   .byte " % i + ",".join("$%02X" % rows[4 - r][i] for r in range(5)))
+    open(os.path.join(build_dir, "front.inc"), "w").write("\n".join(out) + "\n")
 
 
 def main(build_dir):
@@ -506,6 +559,7 @@ def main(build_dir):
         out.append(("Glyph   " if i == 0 else "        ") + ".byte " +
                    ",".join("$%02X" % (int(r, 2) << 5) for r in rows) + "  ; " + ch)
     out.append("DIGIT0  = %d" % (ORDER.index("0") * 5))
+    front(build_dir)
     out.append("; Messages: 12 letters each, as places in Glyph.")
     for i, m in enumerate(MESSAGES):
         assert len(m) <= 12, m

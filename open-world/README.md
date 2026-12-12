@@ -1,6 +1,8 @@
 # Dot & Dash, the open-world game
 
-Milestone 2 of the spec (`../docs/01-spec.md`): jobs in the town. This is the first build that plays like the open-world game. It is the town test with the firm's work added: named addresses, a clock, and pay. A 32K cartridge of the kind called F4SC, with no ARM chip.
+Milestones 2 and 3 of the spec (`../docs/01-spec.md`): jobs in the town, with a title, options and an end to the shift. Named addresses, a clock, pay, a map that shows the roads. A 32K cartridge of the kind called F4SC, with no ARM chip.
+
+![The title, the options, the courier walking to the van, and the end of the shift](front-screens.png)
 
 ![A job, a payment, and the map with the cash](job-paid-map.png)
 
@@ -13,12 +15,29 @@ make check   run it without a window and count the TV lines
 
 | Control | In Stella | Does |
 | --- | --- | --- |
-| Stick | Arrow keys | Drive |
-| Fire, held | Space | The map, and the cash so far |
-| Colour/B&W switch | F3 colour, F4 B&W | Night, day |
-| Reset | F2 (Fn+F2 on a Mac laptop) | Start again |
+| Stick | Arrow keys | Drive. On the options, up and down choose a line, left and right change it |
+| Fire | Space | On the title and the options: go on. Driving, held: the map, and the cash so far |
+| Colour/B&W switch | F3 colour, F4 B&W | Turns the LIGHT option over: night to day, or day to night |
+| Select | F1 (Fn+F1 on a Mac laptop) | Knock off early: straight to the end of the shift |
+| Reset | F2 (Fn+F2 on a Mac laptop) | Back to the title |
 
 ## The game so far
+
+- **Title.** The name, the depot and the van. Fire goes to the options.
+- **Options.** Five lines. GAME is EASY, NORMAL or HARD, and sets the lines below it; changing CLOCK or MAP MARK by hand turns it to CUSTOM.
+
+| Line | Choices | Easy | Normal | Hard |
+| --- | --- | --- | --- | --- |
+| CLOCK | LONG (a third longer), NORMAL, SHORT (a quarter shorter), OFF | LONG | NORMAL | SHORT |
+| MAP MARK | ON: the map blinks the address's room and shows its roads. OFF: it does not | ON | ON | OFF |
+| LIGHT | NIGHT, DAY | | | |
+| SOUND | ON, OFF | | | |
+
+- **Leaving.** Fire on the options, and the courier walks from the depot to the van and it drives off. About three seconds. Fire skips it.
+- **The shift** is eight minutes. When the time is up with a parcel aboard, the line says `LAST JOB` and the shift ends when that parcel is delivered or lost. Otherwise it ends at once.
+- **End of shift.** Parcels delivered and lost, the shift's pay, the total over every shift since the console was switched on, and a rank by the total: TRAINEE, DRIVER from 100, SENIOR from 300, PARTNER from 600. Fire goes back to the title. The options and the total are kept; nothing is saved when the console is switched off.
+
+The spec's COMPASS, TRAFFIC and WEATHER lines are left off the options until they do something, in milestone 4. The spec's CLOCK was a number of seconds a leg; here the clock still depends on the distance, and the option stretches or shrinks it.
 
 - The line under the picture gives the job: `GET BUTCHER`, then, with the parcel aboard, ` TO CHAPEL`.
 - There are 40 addresses, ten in each district. `addresses.txt` lists them and `town.png` shows each as a white mark. An address is a blinking dash on a side street, and a soft ping sounds while you are in its room.
@@ -49,10 +68,16 @@ These are the program checks. Michael plays each build in Stella; his notes go i
 
 - Pay by road: in the test build three deliveries were compared with the road table. They paid 9, 11 and 13, which is what the table gives for trips of 1, 2 and 3 rooms with a full clock.
 
+- Title, options and end of shift: every frame is 262 lines on each screen. Scripted runs chose options and saw them work in the game: SHORT made the first clock a quarter shorter, LONG a third longer, OFF stopped it, DAY changed the sky, and HARD set SHORT and MAP MARK OFF.
+- A test build with a shift of seven seconds (`make build/testshift.bin`) reached the end screen. With the address on the main road as well, it showed 7 delivered, pay 85 and total 85.
+- Handing over between the screens and the game gives one frame a few lines long, by the checker's count: one line going to the title or the end screen, and a dark frame on the way into the game.
+- Not tested by program: the Select switch (the checker cannot press it), LAST JOB, SOUND OFF, and what the map looks like with MAP MARK OFF.
+
 ## Known gaps
 
 - Money buys nothing yet. Vehicles, districts to unlock and ranks are milestone 5.
-- No title, no options, no end of shift. Those are milestone 3.
+- The title's street is plain: a block for the depot, a blocky van, a small courier.
+- Nothing shows how much of the shift is left.
 - The count of rooms found is kept but no longer shown.
 - Choosing the next address is done after the picture is drawn, because it takes too long to do before. It is capped at sixteen tries.
 

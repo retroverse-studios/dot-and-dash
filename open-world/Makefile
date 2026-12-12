@@ -22,6 +22,9 @@ build/testjob.bin: src/openworld.asm build/town.inc
 # A test build with every room found, the most work the map has to do.
 build/testfull.bin: src/openworld.asm build/town.inc
 	dasm src/openworld.asm -Ibuild -I$(DASM_INC) -f3 -v0 -DTESTFULL=1 -o$@ -sbuild/testfull.sym
+# A test build with a shift of seven seconds, to reach the end of the shift.
+build/testshift.bin: src/openworld.asm build/town.inc
+	dasm src/openworld.asm -Ibuild -I$(DASM_INC) -f3 -v0 -DTESTSHIFT=1 -o$@ -sbuild/testshift.sym
 
 run: $(ROM)
 	stella $(ROM)
