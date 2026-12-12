@@ -13,7 +13,8 @@ FONT = {
     "&": "010 101 010 101 011", "A": "010 101 111 101 101", "S": "011 100 010 001 110",
     "H": "101 101 111 101 101", " ": "000 000 000 000 000",
     "I": "111 010 010 010 111", "E": "111 100 110 100 111", "L": "100 100 100 100 111",
-    "P": "111 101 111 100 100",
+    "Y": "101 101 010 010 010", "N": "110 101 101 101 101", "R": "110 101 110 101 101",
+    "M": "101 111 101 101 101", "<": "001 010 100 010 001", ">": "100 010 001 010 100",
 }
 DIGITS = [
     "111 101 101 101 111", "010 110 010 010 111", "111 001 111 100 111", "111 001 111 001 111",
@@ -21,9 +22,9 @@ DIGITS = [
     "111 101 111 101 111", "111 101 111 001 111",
 ]
 TEXT = "DOT & DASH"
-# The cartridge says how it was made, so a copy passed on without the web
-# page still does. Ten characters is all a line holds.
-CREDIT = "AI HELPED "
+# The three levels, chosen on the title with the stick. Ten characters is all
+# a line holds.
+LEVELS = ["<  EASY  >", "< NORMAL >", "<  HARD  >"]
 
 
 def half(bits):
@@ -35,20 +36,18 @@ def half(bits):
 
 
 def main(path):
-    assert len(TEXT) == 10 and len(CREDIT) == 10
     rows = []
-    for text in (TEXT, CREDIT):
+    for text in [TEXT] + LEVELS:
+        assert len(text) == 10, text
         for r in range(5):
             bits = []
             for ch in text:
                 bits += [int(b) for b in FONT[ch].split()[r]] + [0]
-            if text is CREDIT:
-                bits = [0, 0] + bits[:38]        # centred: it is 35 blocks long
             rows.append(half(bits[:20]) + half(bits[20:]))
     out = ["; Made by tools/make_title.py. Do not edit.",
-           "; Five rows of the name, bottom row first, then five of the credit:",
-           "; left half, then right."]
-    order = [4, 3, 2, 1, 0, 9, 8, 7, 6, 5]
+           "; Five rows of the name, bottom row first, then five for each level's",
+           "; word: left half, then right."]
+    order = [b + 4 - r for b in range(0, len(rows), 5) for r in range(5)]
     for i, name in enumerate(["T0L", "T1L", "T2L", "T0R", "T1R", "T2R"]):
         out.append(f"{name}    .byte " + ",".join(f"${rows[r][i]:02X}" for r in order))
     out.append("; Digits 0-9, five rows each, top row first, in bits 3 to 1.")

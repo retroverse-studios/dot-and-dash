@@ -17,4 +17,26 @@ cartoon style line in place of its airbrush one.
 
 `site/assets/hero.jpg` is the same picture saved as a JPEG.
 
+## The colours
+
+Michael liked the painting's colours on 2026-12-12, so they are the firm's
+colours from here on: for the box, the label, the manual and the van model.
+The web page takes them from the painting, and its style sheet in
+`site/index.html` is where they are set.
+
+| Name | Colour | Where it is used |
+| --- | --- | --- |
+| Van yellow | `#fcdc3c` | The van, the title, buttons |
+| Neon pink | `#ff5fb7` | The ampersand, the dot and dash beside headings |
+| Sign cyan | `#4fd6ff` | Links, the dot and dash under the title |
+| Awning green | `#62e08a` | "Playable" labels |
+| Lamp orange | `#ff9a3c` | "Coming" labels |
+| Night | `#10122a` | The page's background, never pure black |
+| Road | `#1f2347` | Cards and panels |
+| Kerb | `#343a72` | Lines and borders |
+
+Keep the same style line and seed family when painting more, so new
+pictures sit beside this one: a rain-wet street at night, buildings in
+flat pink, blue, green and purple with yellow windows, thick outlines.
+
 Under CC BY-NC-SA 4.0 with the docs: `LICENSE-DOCS`.

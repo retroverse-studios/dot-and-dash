@@ -51,6 +51,8 @@ last    ds 1            ; the last game's score
 best    ds 1            ; the best since the console was switched on
 fireUp  ds 1            ; fire has been let go since the game ended
 titleX  ds 1
+level   ds 1            ; 0 easy, 1 normal, 2 hard: how fast the clock runs
+stickUp ds 1            ; the stick has been let go since the level changed
 dg      ds 10           ; two pairs of digits as playfield, five rows each
 pairH   ds 1            ; TV lines to a row of digits
 rng     ds 1
@@ -212,6 +214,8 @@ Start:
         bne .clr
         lda #$A7
         sta rng
+        lda #1                  ; Normal, until the player says otherwise
+        sta level
 
 Frame:
         sta WSYNC               ; so every frame starts at the start of a line
@@ -302,8 +306,9 @@ Frame:
         lda #$99
 .sc     sta score
         cld
-        lda unitLen             ; and the clock runs a little faster
-        cmp #56
+        ldx level               ; and the clock runs a little faster,
+        lda unitLen             ; down to the level's fastest
+        cmp LevFloor,x
         bcc .fast
         sbc #8
         sta unitLen
@@ -362,12 +367,8 @@ Frame:
         lda vanY
         cmp #YTOP+2-VANH
         bne .moved
-        lda room                ; rooms 2 and 3 are the top of the town
-        and #2
-        beq .upok
-        dec vanY                ; city limits
-        jmp .moved
-.upok   lda #YBOT
+        lda #YBOT               ; the town wraps round: off the top of the
+                                ; top row is the bottom row again
         sta vanY
         lda #2
         bne .flip
@@ -377,12 +378,7 @@ Frame:
         lda vanY
         cmp #YBOT-1
         bne .moved
-        lda room
-        and #2
-        bne .dnok
-        inc vanY
-        jmp .moved
-.dnok   lda #YTOP+1-VANH
+        lda #YTOP+1-VANH
         sta vanY
         lda #2
         bne .flip
@@ -392,12 +388,7 @@ Frame:
         lda vanX
         cmp #1
         bne .moved
-        lda room                ; rooms 0 and 2 are the west side
-        lsr
-        bcs .ltok
-        inc vanX
-        jmp .moved
-.ltok   lda #150
+        lda #150
         sta vanX
         lda #1
         bne .flip
@@ -407,12 +398,7 @@ Frame:
         lda vanX
         cmp #151
         bne .moved
-        lda room
-        lsr
-        bcc .rtok
-        dec vanX
-        jmp .moved
-.rtok   lda #2
+        lda #2
         sta vanX
         lda #1
 .flip   eor room                ; into the next room
@@ -746,6 +732,39 @@ Title:  lda #0
         beq .nostart
         jsr NewGame
 .nostart
+; Left and right choose the level, and so does the Select switch, one step
+; for each push.
+        lda SWCHB
+        and #2
+        beq .next               ; Select is down
+        lda SWCHA
+        asl
+        bcc .next               ; right
+        asl
+        bcc .prev               ; left
+        lda #1
+        sta stickUp
+        bne .lvdone
+.next   lda stickUp
+        beq .lvdone
+        lda #0
+        sta stickUp
+        inc level
+        lda level
+        cmp #3
+        bcc .lvdone
+        lda #0
+        sta level
+        beq .lvdone
+.prev   lda stickUp
+        beq .lvdone
+        lda #0
+        sta stickUp
+        dec level
+        bpl .lvdone
+        lda #2
+        sta level
+.lvdone
         inc titleX
         lda titleX
         cmp #160
@@ -805,11 +824,12 @@ Title:  lda #0
 
         ldx #12
         jsr Lines
-        lda #3                  ; how it was made, in small letters
+        lda #3                  ; the level, in small letters
         sta pairH
-        lda #4
+        ldy level
+        lda LevStop,y
         sta tPF0
-        ldx #9
+        ldx LevTop,y
         jsr Letters
         ldx #TREST
         jsr Lines
@@ -817,11 +837,14 @@ Title:  lda #0
         sta VBLANK
         jmp Overscan
 
-TREST   = 11                    ; lines under the credit, set by measuring
+TREST   = 11                    ; lines under the level, set by measuring
 
 ; Rows of letters from the title's tables: from row X down to the row above
 ; tPF0, each pairH lines tall. The playfield is set for the left half and
 ; set again for the right, on every line.
+        if <. > 200             ; keep the loop inside one page: a branch
+        align 256               ; across a page takes a cycle longer
+        endif
 Letters:
 .trow   ldy pairH
 .tline  sta WSYNC
@@ -940,7 +963,8 @@ NewGame:
         lda #3
         sta vanF
         sta lives
-        lda #128
+        ldx level
+        lda LevLen,x
         sta unitLen
         jsr NewRoom
         jsr Commit
@@ -961,7 +985,13 @@ EndGame:
         include "title.inc"
 Times5: .byte 0,5,10,15,20,25,30,35,40,45
 TitleCol: .byte $1A,$1C,$1E,$2E,$3E  ; bottom row first
-        .byte $06,$06,$06,$06,$06  ; the credit, in grey
+        .byte $C6,$C8,$CA,$CC,$CE  ; easy, in green
+        .byte $16,$18,$1A,$1C,$1E  ; normal, in yellow
+        .byte $36,$38,$3A,$3C,$3E  ; hard, in red
+LevTop: .byte 9,14,19             ; each level's word in the title's tables
+LevStop: .byte 4,9,14
+LevLen: .byte 160,128,96          ; frames to a step of the clock at the start:
+LevFloor: .byte 104,56,48         ; 53, 42 and 32 seconds a leg, down to 32, 16 and 13
 TVan:   .byte $F8,$F4,$F4,$F4,$F8
 LifeBits: .byte $00,$80,$A0,$A8
 
@@ -1150,6 +1180,9 @@ WrapX:  cmp #160
 .ok     rts
 
 ; Put object X (0 the van, 1 the car) with its left edge at screen dot A.
+        if <. > 224             ; keep the loop inside one page
+        align 256
+        endif
 PosObj: clc
         adc PosFix,x
         cmp #160

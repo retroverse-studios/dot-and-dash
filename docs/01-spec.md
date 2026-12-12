@@ -150,7 +150,7 @@ Settled 2026-12-12: the town should feel big and worth exploring for its own sak
 
 Proposed 2026-12-12, for Michael to decide.
 
-1. **Dot & Dash**, the arcade game. The look test tidied up: an 8K cartridge with no kit, bars and no words, a small town with city limits, a score, and a clock that gets shorter with each delivery until a parcel is lost. Finished soon, and it runs on any cartridge board.
+1. **Dot & Dash**, the arcade game. The look test tidied up: an 8K cartridge with no kit, bars and no words, a small town that wraps round (Michael, 2026-12-12: at four rooms a city limit looked like a street you could not take, and wrapping also keeps traffic simple), a score, and a clock that gets shorter with each delivery until a parcel is lost. Finished soon, and it runs on any cartridge board.
 2. **The open world**, on the lab kit, with everything above. It could carry the town's name, as in Dot & Dash: Blinkertown.
 
 The first is the second's opening milestone done properly: the same rooms tool, kernel, people and traffic. The risk is two things to finish. The arcade game is small enough to finish first.

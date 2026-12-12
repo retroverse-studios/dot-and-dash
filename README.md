@@ -8,7 +8,7 @@ A courier game for the **Atari 2600**. You drive the firm's van round a town of 
 
 | | Where it is |
 | --- | --- |
-| **The arcade game**, an 8K cartridge | Plays as a test build: a title, four rooms with city limits, traffic, people, parcel jobs against a clock that speeds up, a map on held fire, a score and three lives. Not yet run on a real console. [`arcade/`](arcade/) |
+| **The arcade game**, an 8K cartridge | Plays as a test build: a title, four rooms that wrap round, traffic, people, parcel jobs against a clock that speeds up, a map on held fire, a score and three lives. Not yet run on a real console. [`arcade/`](arcade/) |
 | **The open-world game** | A brief and a draft specification. Nothing built. [`BRIEF.md`](BRIEF.md), [`docs/01-spec.md`](docs/01-spec.md) |
 
 ## Read
