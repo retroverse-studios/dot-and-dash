@@ -28,6 +28,9 @@ build/testshift.bin: src/openworld.asm build/town.inc
 # A test build whose day turns every few seconds, with rain on at the start.
 build/testcycle.bin: src/openworld.asm build/town.inc
 	dasm src/openworld.asm -Ibuild -I$(DASM_INC) -f3 -v0 -DTESTCYCLE=1 -o$@ -sbuild/testcycle.sym
+# A test build with money for everything at the depot.
+build/testrich.bin: src/openworld.asm build/town.inc
+	dasm src/openworld.asm -Ibuild -I$(DASM_INC) -f3 -v0 -DTESTRICH=1 -DTESTJOB=1 -o$@ -sbuild/testrich.sym
 
 run: $(ROM)
 	stella $(ROM)

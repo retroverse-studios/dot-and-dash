@@ -452,8 +452,12 @@ FRONT = [
     ("SOUND", "SOUND     ON"), ("", "SOUND    OFF"),
     ("PRESS", "PRESS FIRE"), ("BLANK", ""),
     ("OVER", "SHIFT OVER"), ("DELIV", "DELIVERED 00"), ("LOST", "LOST      00"),
-    ("PAY", "PAY     0000"), ("TOTAL", "TOTAL   0000"),
+    ("PAY", "PAY     0000"), ("TOTAL", "BANK    0000"),
     ("RANK", "RANK TRAINEE"), ("", "RANK  DRIVER"), ("", "RANK  SENIOR"), ("", "RANK PARTNER"),
+    ("BANK", "BANK    0000"),
+    ("TAKE", "TAKE     VAN"), ("", "TAKE SCOOTER"), ("", "TAKE   LORRY"),
+    ("BUY", "SCOOTER  100"), ("", "LORRY    150"), ("", "DOCKS     60"), ("", "WORKS    120"), ("", "HEIGHTS  180"),
+    ("OWN", "SCOOTER  OWN"), ("", "LORRY    OWN"), ("", "DOCKS   OPEN"), ("", "WORKS   OPEN"), ("", "HEIGHTS OPEN"),
 ]
 NAME = "DOT & DASH"
 AMP = "010 101 010 101 011"

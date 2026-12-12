@@ -64,7 +64,7 @@ rx      ds 1            ; the room's column, 0-9
 ry      ds 1            ; and row, 0-5 from the top
 dist    ds 1            ; its district, 0-3
 todNow  ds 1            ; the colours to draw with: a part of the shift, 0-3
-job     ds 1            ; 0 going to collect, 1 carrying the parcel
+job     ds 1            ; parcels aboard: 0 going to collect, 1, or up to 3 in the lorry
 tgt     ds 1            ; which address, 0-39
 time    ds 1            ; what is left of the clock, 20 down to 0
 tick    ds 1
@@ -100,11 +100,11 @@ mp1     ds 2
 mpB     ds 2            ; and the ball's
 pedDir  ds 1
 bgCol   ds 1
-dX      ds 1            ; what the picture draws
 dCarX   ds 1
 vanCnt  ds 1
 carCnt  ds 1
 tCol    ds 1
+dX      = tCol          ; before the picture: where to draw the van
 tPF0    ds 1
 tPF1    ds 1
 tPF2    ds 1
@@ -134,6 +134,8 @@ optWx   ds 1            ; 0 dry, 1 changing, 2 wet
 optLight ds 1           ; 0 the four parts of the shift, 1 day, 2 night
 optSound ds 1           ; 0 on, 1 off
 total   ds 2            ; pay over every shift since switching on, four digits
+own     ds 1            ; what the firm has: bit 0-3 a district's permit, 4 the
+                        ; scooter, 5 the lorry; bits 6-7 the vehicle taken out
         if . > $F9              ; the deepest calls use seven bytes of stack
         echo "Too many variables: the stack needs room"
         err
@@ -152,10 +154,15 @@ ToKernel  = $FFD0
 ToLogic   = $FFD6
 Boot      = $FFDC
 CopyRoom  = $FFE2
+FarPay    = $FF92
 
         mac STUB
-        org {1}*$1000+$F9C
-        rorg $FF9C
+        org {1}*$1000+$F92
+        rorg $FF92
+        bit $FFF7               ; FarPay: bank 3 has the road distances and
+        jsr Pay                 ; works out the pay
+        bit $FFF5
+        rts
         bit $FFF9               ; FarWalk: bank 5 moves the people on the
         jsr Walkers             ; pavements, and comes back
         bit $FFF5
@@ -297,6 +304,14 @@ VanDn:  .byte $3C,$7E,$42,$7E,$7E,$7E,$7E,$7E,$7E,$7E
 VanRt:  .byte 0,0,$F8,$F4,$F4,$F4,$F8,0,0,0
 VanLt:  .byte 0,0,$7C,$BC,$BC,$BC,$7C,0,0,0
 CarGfx: .byte $78,$B4,$B4,$78
+ScUp:   .byte $18,$3C,$3C,$18,$7E,$18,0,0,0,0
+ScDn:   .byte $18,$7E,$18,$3C,$3C,$18,0,0,0,0
+ScRt:   .byte 0,0,$68,$FC,$68,0,0,0,0,0
+ScLt:   .byte 0,0,$58,$FC,$58,0,0,0,0,0
+LoUp:   .byte $FF,$FF,$FF,$FF,$FF,$FF,$7E,$FF,$BD,$7E
+LoDn:   .byte $7E,$BD,$FF,$7E,$FF,$FF,$FF,$FF,$FF,$FF
+LoRt:   .byte 0,$F6,$F7,$F5,$F5,$F5,$F7,$F6,0,0
+LoLt:   .byte 0,$6F,$EF,$AF,$AF,$AF,$EF,$6F,0,0
 ; The steps a missile shows on, looked up by the picture. For a person the
 ; pointer is set so that the two noughts fall on the person's two steps. For
 ; rain the noughts come round every eight steps, and the pointer creeps.
@@ -814,11 +829,28 @@ Frame:
 .grip   cmp blk
         bne .steer
         jmp .moved
-.steer  ldx #0
+.steer  sta tPF1
+        ldx #0
+        stx tPF2                ; extra dots to move this frame
+        bit own                 ; bit 6 the scooter, bit 7 the lorry
+        bvc .notsc
+        lda frame               ; the scooter moves twice every other frame
+        lsr
+        bcc .vgo
+        inc tPF2
+        bne .vgo
+.notsc  bpl .vgo
+        lda frame               ; the lorry rests one frame in four
+        and #3
+        bne .vgo
+        jmp .moved
+.vgo    lda tPF1
+.again  ldx #0
         stx blk
         asl
-        bcc .right
-        asl
+        bcs .notr
+        jmp .right
+.notr   asl
         bcc .left
         asl
         bcc .down
@@ -863,7 +895,22 @@ Frame:
         jmp .entered
 .limD   inc vanY
         jmp .limit
-.mv     jmp .moved
+.mv     lda tPF2
+        beq .mv2
+        dec tPF2
+        lda vanX                ; not at a room's edge: a new room takes a
+        cmp #2                  ; frame's time to itself
+        beq .mv2
+        cmp #150
+        beq .mv2
+        lda vanY
+        cmp #YBOT
+        beq .mv2
+        cmp #YTOP+1-VANH
+        beq .mv2
+        lda tPF1
+        jmp .again
+.mv2    jmp .moved
 .left   lda #2
         sta vanF
         dec vanX
@@ -905,6 +952,8 @@ Frame:
 .entered
         jsr NewRoom
         jsr Commit
+        lda #1                  ; the car waits a frame too
+        sta carWait
         jmp .pdone              ; a new room takes the frame's time: the people wait
 
 .moved  bit CXP1FB              ; the car waits for the person crossing
@@ -1027,7 +1076,14 @@ Frame:
 .sky    sta bgCol
 
 ; The van's picture for its facing, placed so that step Y reads the right row.
-        ldy vanF
+        lda own                 ; four times the vehicle, and its facing
+        lsr
+        lsr
+        lsr
+        lsr
+        and #$0C
+        ora vanF
+        tay
         sec
         lda VanLo,y
         sbc vanY
@@ -1391,7 +1447,9 @@ JobDone:
         sta pend
         lda #10
         bne .jsnd
-.deliv  jsr Pay
+.deliv  ldx tgt
+        ldy AddrRoom,x
+        jsr FarPay
         ldx done
         inx
         stx done-128
@@ -1405,7 +1463,11 @@ JobDone:
         jsr Say
         lda #120
         sta msgT
-        lda #2
+        dec job                 ; the lorry has more aboard: the next drop
+        beq .empty
+        lda #1
+        .byte $2C
+.empty  lda #2
         sta pend
         lda #5
 .jsnd   sta sndF
@@ -1417,11 +1479,17 @@ JobDone:
 
 ; After the picture: choose the address that was asked for.
 NextJob:
+        lda txtCol              ; not while the line's letters are being
+        cmp #6                  ; made: that takes its own time
+        bcc .nj
         lda pend
         beq .nj
         cmp #1
         bne .njg
-        jsr PickDrop            ; collected: say where it goes, next frame
+        jsr PickDrop            ; collected: say where it goes, next frame.
+        lda msgId               ; After a lorry's drop PAID stays up first
+        cmp #6
+        beq .njd
         lda #1
         sta msgT
         jmp .njd
@@ -1439,81 +1507,37 @@ NextJob:
         jsr ResetCross
 .nj     rts
 
-; Pay: 2, and 2 for each room of the trip by road, and 1 for each fifth of
-; the clock left. Kept as decimal digits. The trip is looked up in a table
-; the town's tool made: Road + 60 x the room collected in + the room
-; delivered to.
-Pay:    lda #0
-        sta ptr+1
-        lda src
-        asl
-        asl
-        sta tPF0                ; 4 x
-        asl
-        rol ptr+1
-        asl
-        rol ptr+1
-        asl
-        rol ptr+1
-        asl
-        rol ptr+1               ; 64 x
-        sec
-        sbc tPF0
-        sta ptr
-        lda ptr+1
-        sbc #0
-        clc
-        adc #>Road
-        sta ptr+1
-        ldx tgt
-        ldy AddrRoom,x
-        jsr GetRoad
-        asl
-        clc
-        adc #2
-        sta pay-128
-        lda time
-        lsr
-        lsr
-        clc
-        adc pay
-        ldx #0
-.p10    cmp #10
-        bcc .p1s
-        sbc #10
-        inx
-        bne .p10
-.p1s    sta pay-128
-        txa
-        asl
-        asl
-        asl
-        asl
-        ora pay
-        sta pay-128
-        sed
-        clc
-        adc cash+1
-        sta cash+1
-        lda cash
-        adc #0
-        sta cash
-        cld
-        rts
-
 ; Choose the next address. It is never in the van's room, and at first it
-; is near: within 2 rooms, then one more for every two deliveries. Eight
-; throws of the dice at most; if none will do, the next address in the list.
+; is near: within 2 rooms, then one more for every two deliveries. It is in
+; a district the firm holds a permit for. Six throws of the dice at most; if
+; none will do, the next address in that district.
 PickGet:
         lda #0
         beq Pick
 PickDrop:
+        lda job
+        bne .pick               ; the lorry's next drop
         lda #1
+        bit own                 ; bit 7: the lorry collects three parcels
+        bpl Pick
+        lda #3
 Pick:   sta job
-        lda room
+.pick   lda room
         sta src-128
-        lda #9                  ; eight throws
+        lda #7                  ; six throws
         sta tPF0
+        lda frame               ; a district the firm holds a permit for:
+        eor rng                 ; this one, or the next that it does hold
+        and #3
+        tay
+.hd     lda DBit,y
+        and own
+        bne .try
+        iny
+        tya
+        and #3
+        tay
+        bpl .hd
 .try    dec tPF0
         beq .list
         lda rng
@@ -1521,12 +1545,15 @@ Pick:   sta job
         bcc .rn
         eor #$B8
 .rn     sta rng
-        and #63
-        cmp #40
-        bcs .try
-        cmp tgt
-        beq .try
+        and #15                 ; one of the district's ten addresses
+        cmp #10
+        bcc .ten
+        sbc #6
+.ten    clc
+        adc Times10,y
         tax
+        cpx tgt
+        beq .try
         jsr Dist
         beq .try
         sta jobD-128
@@ -1537,12 +1564,14 @@ Pick:   sta job
         cmp jobD
         bcc .try
         bcs .take
-.list   ldx tgt
-.next   inx
-        cpx #40
+.next   inx                     ; the next address in that district
+        txa
+        cmp Times10+1,y
         bcc .n40
-        ldx #0
-.n40    jsr Dist
+        ldx Times10,y
+.n40    cpx tgt
+        beq .next
+.list   jsr Dist
         beq .next
         sta jobD-128
 .take   stx tgt
@@ -1566,6 +1595,8 @@ Pick:   sta job
         lda #20
         sta time
         rts
+
+DBit:   .byte 1,2,4,8
 
 ; How many rooms across and down, added, from the van to address X.
 Dist:   lda AddrCol,x
@@ -2012,10 +2043,11 @@ WrapX:  cmp #160
 
 ; The positioning routine's offset, measured: players, then missiles and ball.
 PosFix: .byte 3,3,4,4,4
-VanLo:  .byte <VanUp,<VanDn,<VanLt,<VanRt
-VanHi:  .byte >VanUp,>VanDn,>VanLt,>VanRt
-VanSize: .byte $10,$10,$15,$15    ; and a missile 2 dots wide, like the other
-VanOff: .byte 0,0,$FD,$FD         ; keeps the van's middle still as it turns
+; By vehicle, then facing.
+VanLo:  .byte <VanUp,<VanDn,<VanLt,<VanRt,<ScUp,<ScDn,<ScLt,<ScRt,<LoUp,<LoDn,<LoLt,<LoRt
+VanHi:  .byte >VanUp,>VanDn,>VanLt,>VanRt,>ScUp,>ScDn,>ScLt,>ScRt,>LoUp,>LoDn,>LoLt,>LoRt
+VanSize: .byte $10,$10,$15,$15,$10,$10,$15,$15,$10,$10,$15,$15  ; and a missile 2 dots wide
+VanOff: .byte 0,0,$FD,$FD,0,0,$FD,$FD,0,0,$FD,$FD  ; keeps the middle still as it turns
 ; Four kinds of traffic, taken in turn across the town. Cars keep left.
 CarDX:  .byte 1,$FF,$FF,1
 CarBack: .byte $F8,8,8,$F8
@@ -2032,7 +2064,7 @@ MapMask: .byte $70,$E0,$0E,$07,$70,$70,$E0,$0E,$07,$70
 GapMask: .byte $80,$10,$01,$08,$80,$80,$10,$01,$08,$00   ; the block to a room's right
 MapMid: .byte $20,$40,$04,$02,$20,$20,$40,$04,$02,$20    ; a room's middle block
 Times10: .byte 0,10,20,30,40,50
-JobCol: .byte $1E,$C8             ; yellow to collect, green to deliver
+JobCol: .byte $1E,$C8,$C8,$C8 ; yellow to collect, green to deliver
 HiBits: .byte $00,$80,$C0,$E0,$F0,$F8,$FC,$FE,$FF
 LoBits: .byte $00,$01,$03,$07,$0F,$1F,$3F,$7F,$FF
 ; Frames to a step of the clock, by rooms to go: 23 seconds for the room next
@@ -2049,6 +2081,68 @@ ClockLen: .byte 45,69,93,117,141,165,189,213,237
 ; ============================================================ banks 3 to 7
         BANK 3
         include "road.inc"
+
+        subroutine
+; Pay: 2, and 2 for each room of the trip by road, and 1 for each fifth of
+; the clock left. Kept as decimal digits. The trip is looked up in a table
+; the town's tool made: Road + 60 x the room collected in + the room
+; delivered to. It lives in the table's bank.
+Pay:    lda #0
+        sta ptr+1
+        lda src
+        asl
+        asl
+        sta tPF0                ; 4 x
+        asl
+        rol ptr+1
+        asl
+        rol ptr+1
+        asl
+        rol ptr+1
+        asl
+        rol ptr+1               ; 64 x
+        sec
+        sbc tPF0
+        sta ptr
+        lda ptr+1
+        sbc #0
+        clc
+        adc #>Road
+        sta ptr+1
+        lda (ptr),y             ; Y is the room delivered to
+        asl
+        clc
+        adc #2
+        sta pay-128
+        lda time
+        lsr
+        lsr
+        clc
+        adc pay
+        ldx #0
+.p10    cmp #10
+        bcc .p1s
+        sbc #10
+        inx
+        bne .p10
+.p1s    sta pay-128
+        txa
+        asl
+        asl
+        asl
+        asl
+        ora pay
+        sta pay-128
+        sed
+        clc
+        adc cash+1
+        sta cash+1
+        lda cash
+        adc #0
+        sta cash
+        cld
+        rts
+
         STUB 3
         BANK 4
         include "names.inc"
@@ -2085,6 +2179,11 @@ Cold:   sei
         sta optGame
         sta optClock
         sta optWx
+        sta own                 ; Old Town's permit, and the van
+        ifconst TESTRICH
+        lda #$99                ; a test build: money for everything
+        sta total
+        endif
 Title:  ldx #$FF
         txs
         lda #0
@@ -2203,7 +2302,10 @@ FLogic: lda #0
         beq .lopts
         dex
         beq .lleave
-        lda tPF0                ; the end of the shift: fire for the title
+        dex
+        beq .lend
+        jmp Depot
+.lend   lda tPF0                ; the end of the shift: fire for the title
         beq .lrts
         jsr FInit
         lda #0
@@ -2233,7 +2335,10 @@ FLogic: lda #0
         rts
 .lopts  lda tPF0
         beq .lstick
-        inc scr                 ; fire: the courier leaves
+        lda #5                  ; fire: on to the depot
+        sta scr
+        lda #0
+        sta cur
         rts
 .lstick lda SWCHA
         tay
@@ -2285,6 +2390,144 @@ FLogic: lda #0
         lda #3
         sta optGame
 .lrts2  rts
+; The depot: take a vehicle out, or buy a vehicle or a district's permit.
+Depot:  lda SWCHA
+        tay
+        eor joyP
+        and joyP
+        sty joyP
+        sta tPF1
+        ldx cur
+        lda tPF0
+        beq .dstick
+        txa
+        bne .dbuy
+        lda #2                  ; TAKE: the courier walks out
+        sta scr
+        rts
+.dbuy   dex
+        lda own
+        and ItemBit,x
+        bne .drts
+        jsr CanBuy
+        bcc .drts
+        sed
+        sec
+        lda total+1
+        sbc PriceLo,x
+        sta total+1
+        lda total
+        sbc PriceHi,x
+        sta total
+        cld
+        lda own
+        ora ItemBit,x
+        sta own
+.drts   rts
+.dstick lda tPF1
+        asl
+        bcs .dveh
+        asl
+        bcs .dveh
+        asl
+        bcs .ddown
+        asl
+        bcc .drts
+        dex
+        bpl .dcur
+        ldx #0
+.dcur   stx cur
+        rts
+.ddown  inx
+        cpx #6
+        bcc .dcur
+        rts
+.dveh   txa                     ; left or right on TAKE: the next vehicle owned
+        bne .drts
+        jsr FVeh
+        tay
+.dv     iny
+        cpy #3
+        bcc .dv1
+        ldy #0
+.dv1    lda VehBit,y
+        and own
+        beq .dv
+        lda own
+        and #$3F
+        ora VehTop,y
+        sta own
+        rts
+; Can the firm pay for thing X? Carry set if so.
+CanBuy: lda total
+        cmp PriceHi,x
+        bne .cb
+        lda total+1
+        cmp PriceLo,x
+.cb     rts
+FVeh:   lda own
+        asl
+        rol
+        rol
+        and #3
+        rts
+ItemBit: .byte $10,$20,$02,$04,$08  ; scooter, lorry, Docks, Works, Heights
+PriceHi: .byte $01,$01,$00,$01,$01
+PriceLo: .byte $00,$50,$60,$20,$80
+VehBit: .byte $01,$10,$20
+VehTop: .byte $00,$40,$80
+RankOf: .byte 0,1,1,2,2,3
+
+; The depot's line for row X.
+FillDep:
+        lda #$1C
+        sta tCol
+        txa
+        bne .dline
+        ldx #S_BANK
+        jsr .fcopy
+        lda total
+        ldy #8
+        jsr PutBCD
+        lda total+1
+        ldy #10
+        jmp PutBCD
+.dline  lda #$08
+        sta tCol
+        dex
+        bne .ditem
+        jsr FVeh
+        clc
+        adc #S_TAKE
+        tax
+        lda cur
+        bne .dcp
+        lda #$0E
+        sta tCol
+.dcp    jmp .fcopy
+.ditem  dex                     ; thing 0-4
+        lda own
+        and ItemBit,x
+        beq .dnot
+        ldy #$0E
+        txa
+        clc
+        adc #S_OWN
+        bne .dshow
+.dnot   jsr CanBuy
+        ldy #$C8                ; green if the bank will stretch to it
+        bcs .dn2
+        ldy #$44                ; red if not
+.dn2    txa
+        clc
+        adc #S_BUY
+.dshow  inx
+        cpx cur
+        bne .dd
+        sty tCol
+.dd     tax
+        jmp .fcopy
+
 OptN:   .byte 3,4,2,3,3,2
 OptBase: .byte S_GAME,S_CLOCK,S_MARK,S_WEATHER,S_LIGHT,S_SOUND
 PreWx:  .byte 0,1,1
@@ -2455,7 +2698,9 @@ Fill:   ldx frow
         beq .fopt
         cmp #3
         beq .fend
+        cmp #5
         bne .fcopy              ; the title: frow is the words
+        jmp FillDep
 .fopt   lda #$08
         sta tCol
         txa
@@ -2480,16 +2725,18 @@ Fill:   ldx frow
         tax
         cpx #S_RANK
         bne .fcopy
-        lda total               ; the rank, by the total
-        cmp #$01
-        bcc .fcopy
-        inx
-        cmp #$03
-        bcc .fcopy
-        inx
-        cmp #$06
-        bcc .fcopy
-        inx
+        lda own                 ; the rank, by what the firm has bought
+        and #$3E
+        ldy #0
+.rk     lsr
+        bcc .rk1
+        iny
+.rk1    cmp #0
+        bne .rk
+        clc
+        lda #S_RANK
+        adc RankOf,y
+        tax
 .fcopy  lda FStrLo,x
         sta ptr
         lda FStrHi,x

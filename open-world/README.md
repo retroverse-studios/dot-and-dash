@@ -16,7 +16,7 @@ make check   run it without a window and count the TV lines
 | Control | In Stella | Does |
 | --- | --- | --- |
 | Stick | Arrow keys | Drive. On the options, up and down choose a line, left and right change it |
-| Fire | Space | On the title and the options: go on. Driving, held: the map, and the cash so far |
+| Fire | Space | On the title and the options: go on. At the depot: buy the line, or on TAKE drive off. Driving, held: the map, and the cash so far |
 | Colour/B&W switch | F3 colour, F4 B&W | B&W turns the light to its opposite: day to night, morning to dusk |
 | Select | F1 (Fn+F1 on a Mac laptop) | Knock off early: straight to the end of the shift |
 | Reset | F2 (Fn+F2 on a Mac laptop) | Back to the title |
@@ -46,7 +46,20 @@ make check   run it without a window and count the TV lines
   Still on rain: On a wet road the van slides on five dots after you let go of the stick. The line says `RAIN` and `RAIN STOPS`.
 - **People.** Four walk the pavements, two each way. The console has only two missiles to draw them with, so two are shown one frame and the other two the next; they flicker a little. Now and then one turns up a lane and is gone, and later comes out of a lane somewhere along the road. Every person is the same size, 2 dots wide and two steps tall, the one crossing the road included; the address keeps its wide dash.
 - **The shift** is eight minutes. When the time is up with a parcel aboard, the line says `LAST JOB` and the shift ends when that parcel is delivered or lost. Otherwise it ends at once.
-- **End of shift.** Parcels delivered and lost, the shift's pay, the total over every shift since the console was switched on, and a rank by the total: TRAINEE, DRIVER from 100, SENIOR from 300, PARTNER from 600. Fire goes back to the title. The options and the total are kept; nothing is saved when the console is switched off.
+- **End of shift.** Parcels delivered and lost, the shift's pay, the firm's bank, and a rank by how many of the five things at the depot the firm has bought: TRAINEE with none, DRIVER with one or two, SENIOR with three or four, PARTNER with all five. Fire goes back to the title. The options, the bank and what was bought are kept; nothing is saved when the console is switched off.
+- **The depot** (milestone 5). After the options comes the depot: the bank, the vehicle to take out, and five things to buy. Up and down choose a line. On TAKE, left or right changes the vehicle and fire drives off. On any other line fire buys it; the line is green if the bank can pay and red if not.
+
+  | Line | Price | What it gives |
+  | --- | --- | --- |
+  | SCOOTER | 100 | Small and half as fast again as the van |
+  | LORRY | 150 | Big, three quarters of the van's speed, and it collects three parcels at once: three deliveries, each paid, from one collection |
+  | DOCKS | 60 | A permit: jobs in the Docks |
+  | WORKS | 120 | A permit: jobs in the Works |
+  | HEIGHTS | 180 | A permit: jobs in the Heights |
+
+  ![The depot](depot.png)
+
+  The firm starts with the van and Old Town's permit. Jobs stay inside the districts it holds; the van may drive anywhere. The prices are first guesses.
 
 The spec's COMPASS and TRAFFIC lines are left off the options until they do something. The spec's CLOCK was a number of seconds a leg; here the clock still depends on the distance, and the option stretches or shrinks it.
 
@@ -88,15 +101,20 @@ These are the program checks. Michael plays each build in Stella; his notes go i
 - Three builds were driven at random for two and a half minutes each, with the map opened now and then: every frame 262 lines apart from the handover into the game.
 - Not tested by program: rain starting and stopping on VARY, and the B&W switch.
 
+- Milestone 5, 2026-12-13: a test build with a full bank (`make build/testrich.bin`) bought the scooter and the Docks at the depot, and the bank fell by 100 and by 60. The scooter moved three dots in two frames and the lorry three in four. Scripted drives of two and a half minutes each with the scooter and with the lorry, and the earlier drives with the van, held 262 lines but for the known handover. The lorry's three drops were paid one after another. A model of the town in Python found every room and address reachable by the scooter's and the lorry's shapes.
+- Not tested by program: jobs landing in a newly bought district, the red line for a price the bank cannot pay, and the ranks above TRAINEE.
+
 ## Known gaps
 
 - The rain takes the van's colour and the car's, because a missile has its player's colour. The four people flicker for the same kind of reason: two missiles.
 - Dusk's road is a dark amber and morning's a dark grey. These are first guesses.
-- Money buys nothing yet. Vehicles, districts to unlock and ranks are milestone 5.
+- The scooter does not use the alleys yet. The spec has it short-cutting through them; the town has no alleys that lead anywhere.
+- The title's street shows the van whichever vehicle is taken, and nothing on the screen counts the lorry's parcels.
+- The clock is the same for every vehicle.
 - The title's street is plain: a block for the depot, a blocky van, a small courier.
 - Nothing shows how much of the shift is left.
 - The count of rooms found is kept but no longer shown.
-- Choosing the next address is done after the picture is drawn, because it takes too long to do before. It is capped at sixteen tries.
+- Choosing the next address is done after the picture is drawn, because it takes too long to do before. It is capped at six throws, then takes the next address in the district.
 
 ## Fixed on the way
 
