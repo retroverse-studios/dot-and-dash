@@ -13,7 +13,7 @@ Some people in the Atari 2600 scene would rather not play or support games made 
 - **Tests.** Ran each build in an emulator with no window, counted the TV lines of every frame, and drove the van by script to check rooms, walls, traffic, people, jobs, the clock and the end of a game.
 - **Pictures.** The rooms, the van, the car and the title's letters were drawn as text and numbers by a model. The painting at the top of the web page was made by a generative image model run on my own machine. [`art/README.md`](art/README.md) has the prompt.
 - **Sound.** Chose the few sound effects' numbers. No one has judged them by ear except me in play.
-- **Site.** Built the web page in [`site/`](site/).
+- **Site and manual.** Built the web page in [`site/`](site/) and wrote the arcade game's manual, [`site/manual.html`](site/manual.html).
 
 More than one model may be used as the work goes on.
 
@@ -31,7 +31,7 @@ The tools: the [dasm](https://dasm-assembler.github.io/) assembler, the [Stella]
 
 ## How the work is checked
 
-- I play the builds. I played each stage of the look test in Stella, and what I said after each one changed the next. The arcade build is newer, and this line will say when I have played it through.
+- I play the builds. I played each stage of the look test in Stella, and what I said after each one changed the next. I have played the arcade build in the browser, and the wrapping town and the level chooser on the title came from that.
 - Every build is run in an emulator with no window, and every frame must be 262 TV lines. One frame at the start of each game is 263; the cause is not yet found.
 - Scripted drives check that the van reaches every room, stops at walls and at the town's edge, gives way to people, bumps the car, collects and delivers a parcel, and that three lost parcels end the game.
 - The tool that makes the rooms refuses a town where a road leaves one room and meets a wall in the next.

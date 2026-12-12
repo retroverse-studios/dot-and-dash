@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dot &amp; Dash: the driver's handbook</title>
+<meta name="description" content="The manual for Dot & Dash, the arcade game for the Atari 2600, written as the courier firm's handbook for new drivers.">
+<meta name="theme-color" content="#10122a">
+<link rel="canonical" href="https://dot-and-dash.retroverse.studio/manual.html">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@400;700;800&display=swap">
+<style>
+:root { --night:#10122a; --card:#1f2347; --line:#343a72; --ink:#eef0ff; --soft:#b9bfe8;
+        --van:#fcdc3c; --pink:#ff5fb7; --cyan:#4fd6ff; --green:#62e08a; --orange:#ff9a3c; --red:#ff6b5e;
+        --disp:'Bungee', Impact, sans-serif; --body:'Nunito', system-ui, sans-serif; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--night); color:var(--ink); font:400 1.05rem/1.6 var(--body); }
+a { color:var(--cyan); }
+img { max-width:100%; display:block; }
+.top { border-bottom:1px solid var(--line); }
+.top div { max-width:760px; margin:0 auto; padding:.7rem 1.25rem; display:flex; justify-content:space-between; gap:1rem; flex-wrap:wrap; }
+.top a { font-weight:700; text-decoration:none; color:var(--soft); }
+.top a.brand { font:400 1.1rem/1.3 var(--disp); color:var(--van); }
+.top a.brand i, h1 i { font-style:normal; color:var(--pink); }
+main { max-width:760px; margin:0 auto; padding:0 1.25rem 3rem; }
+.page { padding:2.6rem 0 0; }
+.cover { text-align:center; padding-top:3rem; }
+.cover img { border-radius:1rem; border:3px solid var(--line); margin:1.5rem auto 0; }
+.cover .for { color:var(--soft); font-weight:700; letter-spacing:.12em; text-transform:uppercase; font-size:.85rem; }
+h1 { font:400 clamp(2.6rem, 9vw, 4.6rem)/1 var(--disp); color:var(--van); margin:.4rem 0 .2rem; text-shadow:0 4px 0 #a2452a; }
+.cover h2 { font:400 1.3rem/1.2 var(--disp); color:var(--ink); margin:.6rem 0 0; }
+.cover h2::before { display:none; }
+.morse { display:flex; justify-content:center; align-items:center; gap:.6rem; margin:.9rem 0 0; }
+.morse span { display:block; height:.7rem; background:var(--cyan); border-radius:.35rem; }
+.morse .dot { width:.7rem; } .morse .dash { width:2.6rem; }
+h2 { font:400 1.6rem/1.15 var(--disp); margin:0 0 .6rem; color:var(--ink); }
+h2::before { content:attr(data-n); display:inline-block; min-width:2.2rem; margin-right:.7rem; padding:.1rem .5rem;
+             background:var(--van); color:#1b1500; border-radius:.4rem; text-align:center; font-size:1.1rem; vertical-align:.15rem; }
+h3 { font:800 1rem/1.2 var(--body); letter-spacing:.08em; text-transform:uppercase; color:var(--van); margin:1.4rem 0 .4rem; }
+p { margin:.6rem 0; }
+ol, ul { padding-left:1.3rem; } li { margin:.3rem 0; }
+table { border-collapse:collapse; width:100%; margin:.8rem 0; }
+th, td { text-align:left; padding:.45rem .7rem .45rem 0; border-bottom:1px solid var(--line); vertical-align:top; }
+th { color:var(--soft); font-size:.85rem; letter-spacing:.08em; text-transform:uppercase; }
+td:first-child { font-weight:800; white-space:nowrap; }
+kbd { background:#0b0d1f; border:1px solid var(--line); border-radius:.3rem; padding:.05rem .4rem; font:700 .85rem var(--body); }
+.memo { background:var(--card); border:1px solid var(--line); border-left:.4rem solid var(--pink); border-radius:.6rem; padding:.9rem 1.1rem; margin:1rem 0; }
+.memo b { color:var(--pink); }
+figure { margin:1rem 0; }
+figure img { border:2px solid var(--line); border-radius:.6rem; image-rendering:pixelated; width:100%; }
+figcaption { font-size:.9rem; color:var(--soft); margin-top:.4rem; }
+.two { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+@media (max-width:600px) { .two { grid-template-columns:1fr; } }
+.y { color:var(--van); } .g { color:var(--green); } .r { color:var(--red); }
+.contents { columns:2; column-gap:2rem; list-style:none; padding:0; }
+.contents a { text-decoration:none; font-weight:700; }
+.log td { height:2.1rem; }
+footer { border-top:1px solid var(--line); color:var(--soft); font-size:.92rem; max-width:760px; margin:0 auto; padding:1.4rem 1.25rem 2.5rem; }
+.printnote { color:var(--soft); font-size:.9rem; }
+
+@page { size:A5; margin:14mm; }
+@media print {
+  :root { --ink:#111; --soft:#444; --line:#bbb; --card:#f4f4f8; --van:#b07a00; --cyan:#0a5c88; --pink:#c0187a; --green:#0b7a35; --red:#b3261e; }
+  body { background:#fff; font-size:10.5pt; }
+  .top, .printnote { display:none; }
+  .page { break-before:page; padding-top:0; }
+  .cover { break-before:auto; }
+  h1 { text-shadow:none; }
+  h2::before { background:#111; color:#fff; }
+  h2, h3 { break-after:avoid; } figure, tr, .memo { break-inside:avoid; }
+  figure img { width:72%; margin:0 auto; } .two figure img { width:100%; }
+  .cover img { width:100%; }
+  a { color:inherit; text-decoration:none; }
+  kbd { background:#fff; }
+}
+</style>
+</head>
+<body>
+
+<div class="top"><div>
+  <a class="brand" href="./">Dot <i>&amp;</i> Dash</a>
+  <a href="./#play">Play the game</a>
+</div></div>
+
+<main>
+
+<section class="page cover">
+  <div class="for">Atari 2600 · the arcade game · for one driver</div>
+  <h1>Dot <i>&amp;</i> Dash</h1>
+  <div class="morse" aria-hidden="true"><span class="dot"></span><span class="dash"></span></div>
+  <h2>The driver's handbook</h2>
+  <p>Keep this in the van.</p>
+  <img src="assets/hero.jpg" alt="A painting of a yellow courier van on a wet street of pink, blue and purple buildings at night">
+  <p class="printnote">This page prints as an A5 booklet: use your browser's Print.</p>
+</section>
+
+<section class="page" id="welcome">
+  <h2 data-n="1">Welcome to the firm</h2>
+  <p>You have the keys to a yellow van and a town full of people waiting for parcels. The work is simple to say. Collect a parcel from one address, take it to another, and be quick about it.</p>
+  <p>The firm is named for the two marks it puts on everything: a dot and a dash. A dash blinking on the street is an address that wants you. The dots are the townspeople. Mind them.</p>
+  <ul class="contents">
+    <li><a href="#start">2 · Starting your shift</a></li>
+    <li><a href="#controls">3 · The controls</a></li>
+    <li><a href="#job">4 · The job</a></li>
+    <li><a href="#dash">5 · Reading the dashboard</a></li>
+    <li><a href="#road">6 · Rules of the road</a></li>
+    <li><a href="#town">7 · The town and the map</a></li>
+    <li><a href="#night">8 · Night and day</a></li>
+    <li><a href="#levels">9 · Levels and scoring</a></li>
+    <li><a href="#tips">10 · From the old hands</a></li>
+    <li><a href="#log">11 · Your delivery record</a></li>
+    <li><a href="#about">12 · About this cartridge</a></li>
+  </ul>
+</section>
+
+<section class="page" id="start">
+  <h2 data-n="2">Starting your shift</h2>
+  <ol>
+    <li>With the console switched off, push the cartridge in. Plug a joystick into the left port.</li>
+    <li>Switch on. The title appears, with a van driving past.</li>
+    <li>Push the stick left or right to choose a level: EASY, NORMAL or HARD. The Game Select switch steps through them too.</li>
+    <li>Press the red button. Your shift begins.</li>
+  </ol>
+  <figure><img src="assets/title.png" alt="The title screen: DOT & DASH, a small van, two scores, and the level between two arrows"><figcaption>The title. The number on the left is your last score and the one on the right is the best since the console was switched on.</figcaption></figure>
+  <p>Game Reset takes you back to the title at any time. The level you chose stays chosen.</p>
+  <p>The difficulty switches and the right joystick port are not used.</p>
+</section>
+
+<section class="page" id="controls">
+  <h2 data-n="3">The controls</h2>
+  <table>
+    <tr><th>Control</th><th>On the title</th><th>On the road</th></tr>
+    <tr><td>Stick</td><td>Left and right choose the level</td><td>Drive: up, down, left, right</td></tr>
+    <tr><td>Red button</td><td>Start</td><td>Hold it for the map</td></tr>
+    <tr><td>Game Select</td><td>The next level</td><td></td></tr>
+    <tr><td>Game Reset</td><td></td><td>Back to the title</td></tr>
+    <tr><td>Colour / B&amp;W</td><td></td><td>Colour is night. B&amp;W is day</td></tr>
+  </table>
+  <h3>In an emulator</h3>
+  <table>
+    <tr><th>Control</th><th>In the browser</th><th>In Stella</th></tr>
+    <tr><td>Stick</td><td>Arrow keys</td><td>Arrow keys</td></tr>
+    <tr><td>Red button</td><td><kbd>Space</kbd></td><td><kbd>Space</kbd></td></tr>
+    <tr><td>Game Select</td><td></td><td><kbd>F1</kbd></td></tr>
+    <tr><td>Game Reset</td><td>The RESET button</td><td><kbd>F2</kbd></td></tr>
+    <tr><td>Colour / B&amp;W</td><td>The Night / day button</td><td><kbd>F3</kbd> colour, <kbd>F4</kbd> B&amp;W</td></tr>
+  </table>
+  <p>On a Mac laptop, hold <kbd>Fn</kbd> with the F keys.</p>
+</section>
+
+<section class="page" id="job">
+  <h2 data-n="4">The job</h2>
+  <ol>
+    <li><b>Find the pick-up.</b> Somewhere in town a dash is blinking. When you are in the same room of the town you will hear a soft ping.</li>
+    <li><b>Collect.</b> Drive the van onto the dash. The parcel is aboard, and the clock starts again.</li>
+    <li><b>Find the drop.</b> A new dash is blinking in another part of town.</li>
+    <li><b>Deliver.</b> Drive onto it. You score one, and the next pick-up is called in.</li>
+  </ol>
+  <p>The pick-up and the drop each have their own clock. If either runs out, the parcel is lost, and the firm gives the next job to you anyway.</p>
+  <div class="memo"><b>Three lost parcels end your shift.</b> The title comes back with your score on the left.</div>
+  <p>Every delivery makes the clock run a little faster. A long shift is a quick one.</p>
+</section>
+
+<section class="page" id="dash">
+  <h2 data-n="5">Reading the dashboard</h2>
+  <figure><img src="assets/town.png" alt="A street from above with the clock bar, the score and three marks above it"><figcaption>The main road at night.</figcaption></figure>
+  <table>
+    <tr><th>Where</th><th>What it tells you</th></tr>
+    <tr><td>The bar along the top</td><td>The clock. It shrinks as time runs out.<br><span class="y">Yellow</span>: you are on your way to collect.<br><span class="g">Green</span>: the parcel is aboard.<br><span class="r">Red</span>: a quarter of the time is left.</td></tr>
+    <tr><td>The number, left</td><td>Parcels delivered this shift</td></tr>
+    <tr><td>The marks, right</td><td>Parcels you can still afford to lose: three at the start</td></tr>
+    <tr><td>The blinking dash</td><td>The address you want, when it is in this room</td></tr>
+  </table>
+</section>
+
+<section class="page" id="road">
+  <h2 data-n="6">Rules of the road</h2>
+  <h3>People</h3>
+  <p>The townspeople are the small dots walking the pavements, and they cross where they please. <b>The van does not move while it is touching a person.</b> Wait for them to pass, or steer round before you reach them. The traffic waits for them too.</p>
+  <h3>Traffic</h3>
+  <p>Each room has a car on its main road. Bump it and you hear it, the van is knocked back, and you sit still for a moment. If you meet the car head-on in its lane, neither of you gets anywhere: change lane.</p>
+  <h3>Buildings</h3>
+  <p>The van stops at walls. The gaps between buildings are alleys, and most are too narrow for a van. The roads are the wide black strips by night and the grey ones by day.</p>
+  <div class="memo"><b>The firm's first rule:</b> a parcel that is late is a pity. A van that pushes through a crowd is not one of ours.</div>
+</section>
+
+<section class="page" id="town">
+  <h2 data-n="7">The town and the map</h2>
+  <p>The town is four rooms, two across and two down. Drive off the edge of one and you are in the next. Each room has its own colours, so you will soon know where you are by the rooftops.</p>
+  <p>The town wraps round. Leave by the east side and you come in on the west; leave by the top and you come in at the bottom. The short way to an address is sometimes the way that looks like leaving.</p>
+  <figure><img src="assets/map.png" alt="The map: four blocks for the four rooms, with marks for the van and the address"><figcaption>The map. One block is one room.</figcaption></figure>
+  <p><b>Hold the red button</b> while driving to see the map. It shows which room the van is in and which room holds the address you want. Let go to drive again.</p>
+  <div class="memo"><b>The clock does not stop for the map.</b> Look, then go.</div>
+</section>
+
+<section class="page" id="night">
+  <h2 data-n="8">Night and day</h2>
+  <p>The firm delivers at all hours, and the Colour / B&amp;W switch on the console chooses which. Set to Colour, it is night: black roads and lit buildings. Set to B&amp;W, it is day: grey roads and paler walls. The rules are the same. Pick the one you find easier to read.</p>
+  <div class="two">
+    <figure><img src="assets/night.png" alt="A road at night, with black roads"><figcaption>Night</figcaption></figure>
+    <figure><img src="assets/day.png" alt="The same road by day, with grey roads"><figcaption>Day</figcaption></figure>
+  </div>
+</section>
+
+<section class="page" id="levels">
+  <h2 data-n="9">Levels and scoring</h2>
+  <p>The level sets how long each clock runs: one for the trip to the pick-up and one for the trip to the drop.</p>
+  <table>
+    <tr><th>Level</th><th>Time for each trip at the start</th><th>At its fastest</th></tr>
+    <tr><td class="g">EASY</td><td>About 53 seconds</td><td>About 32 seconds</td></tr>
+    <tr><td class="y">NORMAL</td><td>About 42 seconds</td><td>About 16 seconds</td></tr>
+    <tr><td class="r">HARD</td><td>About 32 seconds</td><td>About 13 seconds</td></tr>
+  </table>
+  <p>You score one for each parcel delivered. Nothing is scored for collecting, and nothing is taken away for a bump. The counter stops at 99.</p>
+  <p>The best score is kept only while the console is on. Write yours in the record at the back.</p>
+</section>
+
+<section class="page" id="tips">
+  <h2 data-n="10">From the old hands</h2>
+  <ul>
+    <li>Look at the map the moment a job is called, not halfway there.</li>
+    <li>Listen for the ping. If you cannot hear it, the address is not in this room.</li>
+    <li>Remember the town wraps. Two rooms away is never more than one room away going the other direction.</li>
+    <li>Drive with the traffic, not against it.</li>
+    <li>Keep to the middle of the road. A person stepping off the pavement costs more time than a wider line.</li>
+    <li>When the bar turns red, do not open the map. You have no time to read it.</li>
+  </ul>
+</section>
+
+<section class="page" id="log">
+  <h2 data-n="11">Your delivery record</h2>
+  <table class="log">
+    <tr><th>Date</th><th>Driver</th><th>Level</th><th>Parcels</th></tr>
+    <tr><td></td><td></td><td></td><td></td></tr>
+    <tr><td></td><td></td><td></td><td></td></tr>
+    <tr><td></td><td></td><td></td><td></td></tr>
+    <tr><td></td><td></td><td></td><td></td></tr>
+    <tr><td></td><td></td><td></td><td></td></tr>
+    <tr><td></td><td></td><td></td><td></td></tr>
+    <tr><td></td><td></td><td></td><td></td></tr>
+    <tr><td></td><td></td><td></td><td></td></tr>
+  </table>
+</section>
+
+<section class="page" id="about">
+  <h2 data-n="12">About this cartridge</h2>
+  <p>Dot &amp; Dash is an 8K cartridge for the Atari 2600, with no extra chips. It is a test build: it plays from title to end of shift in an emulator and has not yet run on a real console. A larger game set in a bigger town is being designed.</p>
+  <h3>Who made this, and how</h3>
+  <p>Dot &amp; Dash is made with the help of generative AI models, under the direction of Michael Borck. The models wrote the design documents, the 6507 assembly, the tools, the tests, the web page and this handbook, and a generative image model painted the cover. Michael chose what the game is, and checks the work by playing it. He does not review the code line by line; automated checks do that job. He is a long-time watcher of the 2600 scene, not an expert on the machine. <a href="https://github.com/retroverse-studios/dot-and-dash/blob/main/AI-USE.md">AI-USE.md</a> in the game's repository gives the full account.</p>
+  <h3>The games it learns from</h3>
+  <ul>
+    <li><em>Adventure</em>, by Warren Robinett, for a world made of rooms that change at the screen's edge.</li>
+    <li><em>Doggone It!</em>, by Andrew Pauley, with Herbie Hollar and Charles Akins, for a town on the 2600 seen from above.</li>
+    <li><em>Rally-X</em>, by Namco, for driving a maze of streets.</li>
+  </ul>
+  <p>No code, names, maps or artwork come from them. The game is built with the dasm assembler and tested in the Stella emulator, and the browser player is 6502.ts by Christian Speckner. People wrote all three. <a href="https://github.com/retroverse-studios/dot-and-dash/blob/main/PRIOR-ART.md">PRIOR-ART.md</a> has the details.</p>
+  <h3>Faults we know of</h3>
+  <ul>
+    <li>The first picture of each game is one TV line too tall. Some televisions may show a small jump as the shift starts.</li>
+    <li>The town has only four rooms.</li>
+  </ul>
+  <p>Mistakes may remain. If you find one, please <a href="https://github.com/retroverse-studios/dot-and-dash/issues">open an issue</a> or send a pull request.</p>
+  <p>The code is under the MIT licence, and this handbook and the pictures under CC BY-NC-SA 4.0.</p>
+</section>
+
+</main>
+
+<footer>
+  Dot &amp; Dash is a <a href="https://2600.retroverse.studio/">RetroVerse Studios</a> game for the Atari 2600. See also <a href="https://worlds.retroverse.studio/">Cartridge Worlds</a> and the book <a href="https://michael-borck.github.io/design-the-game-direct-ai/"><em>Design the Game, Direct the AI</em></a>.
+  Atari and Atari 2600 are trademarks of their owner, which has no part in this.
+</footer>
+
+</body>
+</html>

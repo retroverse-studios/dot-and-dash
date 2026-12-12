@@ -4,7 +4,9 @@ Asked for by Michael on 2026-12-12, beyond the games themselves.
 
 ## For the arcade game
 
-- [ ] A manual, written as the firm's handbook for new drivers. It needs an "About This Cartridge" page that says how AI was used.
+- [x] A manual for the arcade game, written as the firm's handbook for new drivers: `site/manual.html`, 2026-12-12. It prints as an A5 booklet.
+- [ ] A second manual for the open-world game, when that game exists. One manual for each game (Michael, 2026-12-12).
+- [ ] Pictures for the manual in the painting's style: the van, a driver, the townspeople.
 - [ ] Box art, front and back.
 - [ ] A cartridge label.
 - [ ] A printable map of the arcade town, as a PDF.

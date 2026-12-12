@@ -25,11 +25,12 @@ Michael settled these on 2026-12-12.
 | A map on held fire, showing the van and the address | The look test felt like wandering without one. Looking costs time, since the clock keeps running |
 | Easy, Normal and Hard | The clock is one of the things a level changes. About 42 seconds a leg felt right in the look test |
 | An options screen after the title | Easy, Normal and Hard are presets. A custom game sets each thing itself: the clock, compass on or off, whether the map shows the room or the exact spot. More settings can join later |
-| Cartridge size is not a worry | Said 2026-12-12. Still no ARM chip |
+| A plain 32K cartridge for the open-world game | Decided 2026-12-12, replacing "size is not a worry": bigger cartridges of the lab kit's kind do not run on most flash carts. About 60 rooms. Still no ARM chip |
+| The map fills in as you explore | Said 2026-12-12 |
 | The town has edges and does not wrap round | Michael, 2026-12-12: a wrap would be used as a short cut. At the edge the road runs off the screen and the van stops. It costs the machine nothing |
 | Day and night: the Colour/B&W switch, and a line on the options screen | The switch gives the player a say. The option is CYCLE, DAY or NIGHT. The change is shown: the colours step through dusk, or a short sunset or sunrise scene that fire skips |
 | An open world is the aim | The town should feel big, and worth exploring for its own sake. Parcel jobs are the first thing to do in it, not the only one |
-| Not first person | Wake Diver's view moves a square at a time and suits a slow dive, not driving |
+| Not first person | Wake Diver's view moves a square at a time and suits a slow dive, not driving. Confirmed 2026-12-12: the top-down look stays |
 
 ## What the machine can draw
 

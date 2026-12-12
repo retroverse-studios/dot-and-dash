@@ -21,7 +21,8 @@ A courier game for the **Atari 2600**. You drive the firm's van round a town of 
 | [`look-test/README.md`](look-test/README.md) | The first test ROM, kept as it was when the look was judged |
 | [`PRIOR-ART.md`](PRIOR-ART.md) | The games this one learns from, and their makers |
 | [`AI-USE.md`](AI-USE.md) | Which parts generative AI models made, what Michael did, and how the work is checked |
-| [`TODO.md`](TODO.md) | Manual, box, label, maps, a van to print |
+| [`site/manual.html`](site/manual.html) | The arcade game's manual, as the firm's handbook for drivers. [Read it on the site](https://dot-and-dash.retroverse.studio/manual.html) |
+| [`TODO.md`](TODO.md) | Box, label, maps, a van to print |
 | [`art/README.md`](art/README.md) | The painting and how it was made |
 | [`site/`](site/) | The web page, published to GitHub Pages |
 
