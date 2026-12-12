@@ -476,6 +476,27 @@ def main(build_dir):
             "ColDLo  .byte <ColD0,<ColD1,<ColD2,<ColD3", "ColDHi  .byte >ColD0,>ColD1,>ColD2,>ColD3"]
     out.append("STARTX  = %d" % START[0])
     out.append("STARTY  = %d" % START[1])
+    # How many rooms the shortest drive is from every room to every other.
+    near = [[j for j in (i - 1, i + 1) if j // ACROSS == i // ACROSS and 0 <= j < 60]
+            + ([i + ACROSS] if link[i] else []) + ([i - ACROSS] if i >= ACROSS and link[i - ACROSS] else [])
+            for i in range(60)]
+    road = ["; Made by tools/make_town.py. Do not edit.",
+            "; Road + 60 x from + to: rooms driven through on the shortest way."]
+    furthest = 0
+    for a in range(60):
+        d = {a: 0}
+        todo = [a]
+        while todo:
+            i = todo.pop(0)
+            for j in near[i]:
+                if j not in d:
+                    d[j] = d[i] + 1
+                    todo.append(j)
+        assert len(d) == 60, f"room {a} cannot reach every room"
+        furthest = max(furthest, max(d.values()))
+        road += table("Road" if a == 0 else "", [d[b] for b in range(60)], 20)
+    open(os.path.join(build_dir, "road.inc"), "w").write("\n".join(road) + "\n")
+    print("the longest drive is %d rooms" % furthest)
     open(os.path.join(build_dir, "lists.inc"), "w").write("\n".join(out) + "\n")
 
     out = ["; Made by tools/make_town.py. Do not edit.",
@@ -490,10 +511,12 @@ def main(build_dir):
         assert len(m) <= 12, m
         m = m if len(m) == 12 else m.center(12)
         out.append("Msg%d    .byte %s  ; %s" % (i, ",".join(str(ORDER.index(c) * 5) for c in m), m))
-    out.append("; The addresses' names, 8 letters each.")
+    names = ["; Made by tools/make_town.py. Do not edit.",
+             "; The addresses' names, 8 letters each, as places in Glyph."]
     for k, a in enumerate(addr):
-        out.append(("Names   " if k == 0 else "        ") + ".byte " +
-                   ",".join(str(ORDER.index(c) * 5) for c in a[0].ljust(8)) + "  ; " + a[0])
+        names.append(("Names   " if k == 0 else "        ") + ".byte " +
+                     ",".join(str(ORDER.index(c) * 5) for c in a[0].ljust(8)) + "  ; " + a[0])
+    open(os.path.join(build_dir, "names.inc"), "w").write("\n".join(names) + "\n")
     out.append("MsgLo   .byte " + ",".join("<Msg%d" % i for i in range(len(MESSAGES))))
     out.append("MsgHi   .byte " + ",".join(">Msg%d" % i for i in range(len(MESSAGES))))
     open(os.path.join(build_dir, "text.inc"), "w").write("\n".join(out) + "\n")

@@ -65,6 +65,7 @@ tb2     ds 1
 hudCol  ds 1
 mapUp   ds 1            ; the map was up last frame
 pend    ds 1            ; a new address is to be chosen: 1 to deliver to, 2 or 3 to collect from
+src     ds 1            ; the room the parcel was collected in
 lrow    ds 1            ; the map's roads are worked out a row a frame; $FF to start again
 lcol    ds 1
 blV     ds 1            ; the map has the van's room's block turned over
@@ -102,14 +103,24 @@ txtTmp  ds 1
 
 ; Every bank carries the same few instructions at the same address. Touching
 ; $FFF4 to $FFFB brings in bank 0 to 7, and the new bank's copy carries on.
+GetName   = $FFBE
+GetRoad   = $FFC7
 ToKernel  = $FFD0
 ToLogic   = $FFD6
 Boot      = $FFDC
 CopyRoom  = $FFE2
 
         mac STUB
-        org {1}*$1000+$FD0
-        rorg $FFD0
+        org {1}*$1000+$FBE
+        rorg $FFBE
+        bit $FFF8               ; GetName: bank 4 has the addresses' names.
+        lda (ptr),y             ; Fetch one byte
+        bit $FFF5
+        rts
+        bit $FFF7               ; GetRoad: bank 3 has the road distances
+        lda (ptr),y
+        bit $FFF5
+        rts
         bit $FFF4               ; ToKernel: bank 0 draws the town
         jmp Kernel
         bit $FFF5               ; ToLogic: bank 1 has the rules
@@ -344,7 +355,8 @@ Frame:
         sta ptr+1
         ldy #59
         jsr CopyRoom
-        jsr SayJob
+        lda #1                  ; the job's line comes back next frame:
+        sta msgT                ; there is no time left in this one
 .play2  jsr Clock
 
 ; Did the last picture show the van touching something?
@@ -1137,9 +1149,35 @@ NextJob:
         jsr ResetCross
 .nj     rts
 
-; Pay: 2, and 2 for each room of the trip, and 1 for each fifth of the clock
-; left. Kept as decimal digits.
-Pay:    lda jobD
+; Pay: 2, and 2 for each room of the trip by road, and 1 for each fifth of
+; the clock left. Kept as decimal digits. The trip is looked up in a table
+; the town's tool made: Road + 60 x the room collected in + the room
+; delivered to.
+Pay:    lda #0
+        sta ptr+1
+        lda src
+        asl
+        asl
+        sta tPF0                ; 4 x
+        asl
+        rol ptr+1
+        asl
+        rol ptr+1
+        asl
+        rol ptr+1
+        asl
+        rol ptr+1               ; 64 x
+        sec
+        sbc tPF0
+        sta ptr
+        lda ptr+1
+        sbc #0
+        clc
+        adc #>Road
+        sta ptr+1
+        ldx tgt
+        ldy AddrRoom,x
+        jsr GetRoad
         asl
         clc
         adc #2
@@ -1182,6 +1220,8 @@ PickGet:
 PickDrop:
         lda #1
 Pick:   sta job
+        lda room
+        sta src
         lda #16
         sta tPF0
 .try    dec tPF0
@@ -1443,7 +1483,7 @@ Say:    stx msgId
         adc #>Names
         sta ptr+1
         ldy #7
-.nm     lda (ptr),y
+.nm     jsr GetName
         sta msgW+4,y
         dey
         bpl .nm
@@ -1613,8 +1653,10 @@ ClockLen: .byte 45,69,93,117,141,165,189,213,237
 
 ; ============================================================ banks 3 to 7
         BANK 3
+        include "road.inc"
         STUB 3
         BANK 4
+        include "names.inc"
         STUB 4
         BANK 5
         STUB 5

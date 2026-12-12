@@ -23,7 +23,7 @@ make check   run it without a window and count the TV lines
 - The line under the picture gives the job: `GET BUTCHER`, then, with the parcel aboard, ` TO CHAPEL`.
 - There are 40 addresses, ten in each district. `addresses.txt` lists them and `town.png` shows each as a white mark. An address is a blinking dash on a side street, and a soft ping sounds while you are in its room.
 - The bar along the top is the clock: yellow to collect, green to deliver, red when short. A longer trip gets a longer clock, from about 23 seconds for the room next door to 79 for the far side of town.
-- A delivery pays 2, and 2 for each room of the trip, and 1 for each fifth of the clock left. The line says `PAID 11`.
+- A delivery pays 2, and 2 for each room of the trip by road, and 1 for each fifth of the clock left. The line says `PAID 11`. The trip is the shortest drive from where the parcel was collected, so a delivery that has to go round pays for the detour. The clock is still set by the straight distance, so those jobs are tight.
 - If the clock runs out the line says `TOO LATE` and the firm offers another job. Nothing else is lost. There are no lives and no end.
 - Jobs start near, within two rooms, and reach one room further for every two deliveries.
 - Hold fire for the map. The van's room blinks slowly and the address's room blinks fast, whether or not you have found it yet. The line shows the cash. The clock keeps running.
@@ -46,6 +46,8 @@ These are the program checks. Michael plays each build in Stella; his notes go i
 
 - A program drove the van's exact shape everywhere it can go: it reaches all 60 rooms and can touch all 40 addresses.
 - The map keeps 262 lines with three rooms found and with all sixty found (`make build/testfull.bin`). Its road lines were compared with the town's rooms for the first two rows.
+
+- Pay by road: in the test build three deliveries were compared with the road table. They paid 9, 11 and 13, which is what the table gives for trips of 1, 2 and 3 rooms with a full clock.
 
 ## Known gaps
 
