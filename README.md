@@ -2,7 +2,7 @@
 
 A courier game for the **Atari 2600**. You drive the firm's van round a town of coloured blocks, seen from above, one screen at a time. Find the blinking address, collect the parcel, and deliver it before the clock runs out. No ARM chip in the cartridge.
 
-**Play it:** https://retroverse-studios.github.io/dot-and-dash/
+**Play it:** https://dot-and-dash.retroverse.studio/
 
 **Status, 2026-12-12:** two games are planned.
 

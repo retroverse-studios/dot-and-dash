@@ -15,7 +15,7 @@ Asked for by Michael on 2026-12-12, beyond the games themselves.
 ## For both games
 
 - [ ] A model of the courier's van to print in 3D, as an STL file, with DOT & DASH on its side.
-- [ ] The landing page's own address, such as dot-and-dash.retroverse.studio. It is on GitHub's address for now.
+- [x] The landing page's own address: dot-and-dash.retroverse.studio, since 2026-12-12.
 
 ## For the open-world game
 
