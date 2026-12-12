@@ -184,6 +184,9 @@ MAP = """
 """
 
 
+TRIM = 1                               # the arcade game leaves out one row top and bottom
+
+
 def parse(text):
     rows = [r for r in text.strip().splitlines()]
     assert len(rows) == ROWS, f"{len(rows)} rows, not {ROWS}"
@@ -211,6 +214,11 @@ def check(rooms):
         up = rooms[i ^ 2]
         side = rooms[i ^ 1]
         assert full(rows[0]) == full(up[-1]), f"room {i}: top does not match the bottom of room {i ^ 2}"
+        # The game draws rows TRIM to ROWS-1-TRIM, so those are the rows the
+        # van crosses between. They must match too, or a lane that runs off
+        # the top of one room puts the van inside a building in the next.
+        assert full(rows[TRIM]) == full(up[ROWS - 1 - TRIM]), \
+            f"room {i}: top drawn row does not match the bottom drawn row of room {i ^ 2}"
         for r in range(ROWS):
             assert rows[r][0] == side[r][0], f"room {i}, row {r}: side edge does not match room {i ^ 1}"
 

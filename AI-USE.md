@@ -9,7 +9,7 @@ Some people in the Atari 2600 scene would rather not play or support games made 
 ## What generative AI models did
 
 - **Design.** Drafted the brief ([`BRIEF.md`](BRIEF.md)), the draft specification ([`docs/01-spec.md`](docs/01-spec.md)), the prior-art list and the README, and proposed many of the details in them.
-- **Code.** Wrote all of the 6507 assembly for the look test ([`look-test/`](look-test/)) and the arcade game ([`arcade/`](arcade/)), and the Python tools that turn text drawings of rooms into tables for the cartridge.
+- **Code.** Wrote all of the 6507 assembly for the look test ([`look-test/`](look-test/)), the arcade game ([`arcade/`](arcade/)) and the text-line test ([`text-test/`](text-test/)), and the Python tools that turn text drawings of rooms into tables for the cartridge.
 - **Tests.** Ran each build in an emulator with no window, counted the TV lines of every frame, and drove the van by script to check rooms, walls, traffic, people, jobs, the clock and the end of a game.
 - **Pictures.** The rooms, the van, the car and the title's letters were drawn as text and numbers by a model. The painting at the top of the web page was made by a generative image model run on my own machine. [`art/README.md`](art/README.md) has the prompt.
 - **Sound.** Chose the few sound effects' numbers. No one has judged them by ear except me in play.

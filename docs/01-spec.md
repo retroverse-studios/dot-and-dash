@@ -201,7 +201,7 @@ Found on 2026-12-12 by reading the lab kit's manual and the shared design notebo
 
 ## Three test ROMs first
 
-1. **The text line.** Twelve characters under the arcade game's town, changing as the van collects and delivers. Does it hold 262 lines? Can it be read? Is 12 characters enough to name a job?
+1. **The text line.** Twelve characters under the arcade game's town, changing as the van collects and delivers. **Built 2026-12-12, in `../text-test/`.** It holds 262 lines and the words change with the job. It takes 34 bytes of memory and 16 TV lines of town. Whether it can be read on a television and whether 12 characters is enough are for Michael to judge by playing.
 2. **Sixty rooms.** The room tool makes a town of 10 by 6 from a handful of drawings, stored by row. The van drives all of it, with city limits, and the map fills in. This proves the storage, the bank switching and the map.
 3. **Two colours across.** Change the playfield's colour once in mid-line, with the join hidden in a road. If it works, the two halves of a room can differ in colour and the mirror shows less.
 
