@@ -1,0 +1,1624 @@
+; Dot & Dash, the open-world game. Milestone 2: jobs in the town.
+;
+; Drive for the firm in a town of 10 rooms by 6. The line under the picture
+; names an address to collect from, then one to deliver to. The bar along
+; the top is the clock. A delivery pays by its distance and the time left.
+; Hold fire for the map: the rooms found, the van's room blinking slowly and
+; the address's room blinking fast, and the cash so far.
+;
+; Stick: drive. Fire, held: the map. Colour/B&W: night or day. Reset: start
+; again.
+;
+; A room is kept as 60 bytes, three playfield bytes for each of its 20 rows.
+; On entering a room the game copies them into the cartridge's 128 bytes of
+; extra memory, and the drawing loop reads them from there. So one drawing
+; loop serves every room, wherever in the cartridge the room is kept.
+
+        processor 6502
+        include "vcs.h"
+
+YTOP    = 87            ; the first step drawn
+YBOT    = 8             ; and the last: 80 steps of two TV lines
+VANH    = 10            ; the van's picture, in steps
+CARH    = 4
+
+; The cartridge's extra memory: written at one address, read at another.
+RW      = $F000
+RR      = $F080
+rPF0    = RR            ; this room: 20 rows of each playfield byte
+rPF1    = RR+20
+rPF2    = RR+40
+hmW     = RW            ; while the map is up the room's 60 bytes and 12 more
+hmR     = RR            ; hold the map's roads: 36 for the roads across
+vlW     = RW+36         ; and 36 for the roads down
+vlR     = RR+36
+mapW    = RW+72         ; the map: 6 rows of 6 playfield bytes, a block lit
+mapR    = RR+72         ; for each room found
+msgW    = RW+108        ; the text line's 12 letters, as places in Glyph
+msgR    = RR+108
+
+        seg.u vars
+        org $80
+room    ds 1            ; 0-59: 10 times its row, plus its column
+vanX    ds 1            ; left edge of the upright van's picture, 2-150
+vanY    ds 1            ; bottom edge, in steps
+vanF    ds 1            ; facing: 0 up, 1 down, 2 left, 3 right
+good    ds 4            ; the last room, place and facing that touched nothing
+blk     ds 1            ; the stick position that last hit something
+rx      ds 1            ; the room's column, 0-9
+ry      ds 1            ; and row, 0-5 from the top
+dist    ds 1            ; its district, 0-3
+found   ds 1            ; rooms found, as two decimal digits
+job     ds 1            ; 0 going to collect, 1 carrying the parcel
+tgt     ds 1            ; which address, 0-39
+jobD    ds 1            ; rooms from where the leg began to its address
+time    ds 1            ; what is left of the clock, 20 down to 0
+tick    ds 1
+unitLen ds 1            ; frames to one step of the clock
+cash    ds 2            ; four decimal digits
+pay     ds 1            ; the last delivery's pay, two decimal digits
+done    ds 1            ; deliveries made
+rng     ds 1
+tb0     ds 1            ; the clock's bar, as playfield
+tb1     ds 1
+tb2     ds 1
+hudCol  ds 1
+mapUp   ds 1            ; the map was up last frame
+pend    ds 1            ; a new address is to be chosen: 1 to deliver to, 2 or 3 to collect from
+lrow    ds 1            ; the map's roads are worked out a row a frame; $FF to start again
+lcol    ds 1
+blV     ds 1            ; the map has the van's room's block turned over
+blT     ds 1            ; and this address's room's block; $FF for none
+msgId   ds 1            ; which message the line shows
+msgT    ds 1            ; frames until it goes back to the count
+carX    ds 1
+carWait ds 1
+stun    ds 1
+sndT    ds 1
+sndC    ds 1
+sndF    ds 1
+frame   ds 1
+pedX    ds 3            ; three people: missile 0, missile 1 and the ball
+pedY    ds 3
+pedDir  ds 1
+bgCol   ds 1
+dX      ds 1            ; what the picture draws
+dCarX   ds 1
+vanCnt  ds 1
+carCnt  ds 1
+tCol    ds 1
+tPF0    ds 1
+tPF1    ds 1
+tPF2    ds 1
+colp    ds 2
+vanP    ds 2
+carP    ds 2
+ptr     ds 2
+txt     ds 30           ; the text line: six bytes across, five rows
+txtCol  ds 1            ; the next byte across to make; 6 when the line is ready
+txtRow  ds 1
+txtLine ds 1
+txtTmp  ds 1
+
+; Every bank carries the same few instructions at the same address. Touching
+; $FFF4 to $FFFB brings in bank 0 to 7, and the new bank's copy carries on.
+ToKernel  = $FFD0
+ToLogic   = $FFD6
+Boot      = $FFDC
+CopyRoom  = $FFE2
+
+        mac STUB
+        org {1}*$1000+$FD0
+        rorg $FFD0
+        bit $FFF4               ; ToKernel: bank 0 draws the town
+        jmp Kernel
+        bit $FFF5               ; ToLogic: bank 1 has the rules
+        jmp AfterTown
+        bit $FFF5               ; Boot
+        jmp Start
+        bit $FFF6               ; CopyRoom: bank 2 has the rooms. Copy
+        lda (ptr),y             ; bytes Y down to 0 into the extra memory
+        sta RW,y
+        dey
+        bpl .-6
+        bit $FFF5
+        rts
+        org {1}*$1000+$FFC
+        rorg $FFFC
+        .word Boot
+        .word Boot
+        endm
+
+; Is the job's address in this room? Leaves X as the address. A test build
+; made with TESTJOB says yes in every room and stands the address on the
+; main road, so a scripted drive can collect and deliver.
+        mac INROOM
+        ldx tgt
+        ifconst TESTJOB
+        lda #0
+        else
+        lda AddrRoom,x
+        cmp room
+        endif
+        endm
+
+        mac BANK
+        seg bank{1}
+        org {1}*$1000
+        rorg $F000
+        ds 256,$FF              ; the extra memory answers here, not the ROM
+        endm
+
+; ===================================================================== bank 0
+        BANK 0
+        include "colours.inc"
+
+        align 256
+; Each step works out what to show, then shows it at the start of a line, so
+; nothing changes part way across the screen.
+Kernel:
+        ldy #YTOP
+KCompute:
+        ldx RowOf,y             ; the room's row for this step
+        lda rPF0,x
+        sta tPF0
+        lda rPF1,x
+        sta tPF1
+        lda rPF2,x
+        sta tPF2
+        lda (colp),y
+        sta tCol
+        sta WSYNC               ; the step's second line starts
+        ldx #ENABL              ; each php below writes "is this its step?"
+        txs                     ; to the ball, then missile 1, then missile 0
+        cpy pedY+2
+        php
+        cpy pedY+1
+        php
+        cpy pedY
+        php
+        dec carCnt
+        lda carCnt
+        cmp #CARH
+        bcc .car
+        lda #0
+        .byte $2C               ; skip the next instruction
+.car    lda (carP),y
+        tax
+        dec vanCnt
+        lda vanCnt
+        cmp #VANH
+        bcc .van
+        lda #0
+        .byte $2C
+.van    lda (vanP),y
+        sta WSYNC               ; the next step's first line starts
+        sta GRP0
+        stx GRP1
+        lda tCol
+        sta COLUPF
+        lda tPF0
+        sta PF0
+        lda tPF1
+        sta PF1
+        lda tPF2
+        sta PF2
+        dey
+        cpy #YBOT
+        bcs KCompute
+        sta WSYNC
+        sta WSYNC
+        lda #0
+        sta GRP0
+        sta GRP1
+        sta ENAM0
+        sta ENAM1
+        sta ENABL
+        sta PF0
+        sta PF1
+        sta PF2
+        ldx #$FF                ; the stack was borrowed for the people
+        txs
+        jmp ToLogic
+        if >Kernel != >.
+        echo "The kernel crosses a page"
+        err
+        endif
+
+; Bottom row first.
+VanUp:  .byte $7E,$7E,$7E,$7E,$7E,$7E,$7E,$42,$7E,$3C
+VanDn:  .byte $3C,$7E,$42,$7E,$7E,$7E,$7E,$7E,$7E,$7E
+VanRt:  .byte 0,0,$F8,$F4,$F4,$F4,$F8,0,0,0
+VanLt:  .byte 0,0,$7C,$BC,$BC,$BC,$7C,0,0,0
+CarGfx: .byte $78,$B4,$B4,$78
+        STUB 0
+
+; ===================================================================== bank 1
+        BANK 1
+        include "lists.inc"
+
+Start:
+        sei
+        cld
+        ldx #$FF
+        txs
+        lda #0
+.clr    sta 0,x
+        dex
+        bne .clr
+        ldx #35                 ; no room found yet
+.cm     sta mapW,x
+        dex
+        bpl .cm
+        ifconst TESTFULL
+        ldx #35                 ; a test build: every room found
+.cf     lda #$70
+        sta mapW-2,x
+        sta mapW-5,x
+        lda #$EE
+        sta mapW-1,x
+        sta mapW-4,x
+        lda #$77
+        sta mapW,x
+        sta mapW-3,x
+        txa
+        sec
+        sbc #6
+        tax
+        bpl .cf
+        lda #0
+        endif
+        lda #STARTX
+        sta rx
+        lda #STARTY
+        sta ry
+        lda #STARTY*10+STARTX
+        sta room
+        lda #$FF                ; so the first room names its district
+        sta dist
+        lda #76
+        sta vanX
+        lda #43
+        sta vanY
+        lda #3
+        sta vanF
+        lda #$A7
+        sta rng
+        lda #$FF
+        sta blT
+        jsr NewRoom
+        jsr Commit
+        jsr PickGet
+        jsr SayJob
+        lda #$FF                ; the district's name comes first
+        sta dist
+        jsr NewRoom
+
+Frame:
+        sta WSYNC               ; so every frame starts at the start of a line
+        lda #2
+        sta VBLANK
+        sta VSYNC
+        sta WSYNC
+        sta WSYNC
+        sta WSYNC
+        lda #0
+        sta VSYNC
+        lda #41
+        sta TIM64T
+
+        inc frame
+        lda SWCHB
+        lsr
+        bcs .noreset
+        jmp Start
+.noreset
+        lda msgT                ; a message goes back to the count
+        beq .nomsg
+        dec msgT
+        bne .nomsg
+        jsr SayJob
+.nomsg
+        lda INPT4               ; fire held: the map, and the cash so far
+        bmi .play
+        lda mapUp
+        bne .mapgo
+        inc mapUp
+        lda #$FF                ; the roads are drawn afresh
+        sta lrow
+        ldx #0
+        stx msgT
+        jsr Say
+.mapgo  jsr Clock               ; the clock does not stop for the map
+        jmp MapFrame
+.play   lda mapUp
+        beq .play2
+        lda #0
+        sta mapUp
+        sta msgT
+        jsr Unblink
+        ldx room                ; the map used the room's memory: fetch
+        lda RoomLo,x            ; the room again
+        sta ptr
+        lda RoomHi,x
+        sta ptr+1
+        ldy #59
+        jsr CopyRoom
+        jsr SayJob
+.play2  jsr Clock
+
+; Did the last picture show the van touching something?
+        bit CXP0FB
+        bpl .nowall
+        jmp .wall
+.nowall bvs .ball
+        bit CXM0P
+        bvs .ped
+        bit CXM1P
+        bmi .ped
+        bit CXPPMM
+        bmi .carhit
+        jmp .clean
+.carhit
+        lda #60                 ; the car backs off and waits
+        sta carWait
+        lda #20                 ; and the van sits still a moment
+        sta stun
+        lda #15
+        sta sndT
+        lda room
+        and #3
+        tax
+        lda carX
+        clc
+        adc CarBack,x
+        jsr WrapX
+        sta carX
+        lda #8
+        sta sndC
+        lda #20
+        sta sndF
+        jsr Restore
+        jmp .moved
+.ball
+        INROOM
+        bne .ped
+        jsr JobDone
+        jmp .clean
+.ped    lda stun                ; the van gives way: it cannot move while
+        bne .still              ; it touches a person
+        lda #10
+        sta sndT
+        lda #4
+        sta sndC
+        lda #20
+        sta sndF
+.still  lda #6
+        sta stun
+        jsr Restore
+        jmp .moved
+.wall   jsr Restore
+        lda SWCHA
+        and #$F0
+        sta blk                 ; ignore the stick until it moves
+        jmp .moved
+
+.clean  jsr Commit
+        lda stun
+        beq .drive
+        dec stun
+        jmp .moved
+.drive  lda SWCHA
+        and #$F0
+        cmp blk
+        bne .steer
+        jmp .moved
+.steer  ldx #0
+        stx blk
+        asl
+        bcc .right
+        asl
+        bcc .left
+        asl
+        bcc .down
+        asl
+        bcc .up
+        jmp .moved
+
+.up     lda #0
+        sta vanF
+        inc vanY
+        lda vanY
+        cmp #YTOP+2-VANH
+        bne .mv
+        lda ry
+        beq .limU
+        dec ry
+        lda room
+        sec
+        sbc #10
+        sta room
+        lda #YBOT
+        sta vanY
+        jmp .entered
+.limU   dec vanY
+        jmp .limit
+.down   lda #1
+        sta vanF
+        dec vanY
+        lda vanY
+        cmp #YBOT-1
+        bne .mv
+        lda ry
+        cmp #5
+        beq .limD
+        inc ry
+        lda room
+        clc
+        adc #10
+        sta room
+        lda #YTOP+1-VANH
+        sta vanY
+        jmp .entered
+.limD   inc vanY
+        jmp .limit
+.mv     jmp .moved
+.left   lda #2
+        sta vanF
+        dec vanX
+        lda vanX
+        cmp #1
+        bne .mv
+        lda rx
+        beq .limL
+        dec rx
+        dec room
+        lda #150
+        sta vanX
+        jmp .entered
+.limL   inc vanX
+        jmp .limit
+.right  lda #3
+        sta vanF
+        inc vanX
+        lda vanX
+        cmp #151
+        bne .mv
+        lda rx
+        cmp #9
+        beq .limR
+        inc rx
+        inc room
+        lda #2
+        sta vanX
+        jmp .entered
+.limR   dec vanX
+.limit  lda #120                ; the edge of town: the road goes on, the
+        sta msgT                ; van does not
+        lda msgId
+        cmp #1
+        beq .moved
+        ldx #1
+        jsr Say
+        jmp .moved
+.entered
+        jsr NewRoom
+        jsr Commit
+
+.moved  bit CXP1FB              ; the car waits for the person crossing
+        bvc .nowait
+        lda carWait
+        bne .nowait
+        lda #8
+        sta carWait
+.nowait
+; People. Two walk the pavements of the main road, one each way, and the
+; third crosses it and comes back.
+        lda frame
+        and #3
+        bne .pdone
+        inc pedX
+        lda pedX
+        cmp #160
+        bcc .p1
+        lda #0
+        sta pedX
+.p1     dec pedX+1
+        lda pedX+1
+        cmp #$FF
+        bne .p2
+        lda #159
+        sta pedX+1
+.p2
+        INROOM
+        beq .pdone
+        lda frame
+        and #7
+        bne .pdone
+        lda pedY+2
+        clc
+        adc pedDir
+        sta pedY+2
+        cmp #54
+        beq .turn
+        cmp #40
+        bne .pdone
+.turn   lda pedDir
+        eor #$FE                ; 1 becomes -1 and back
+        sta pedDir
+.pdone
+; The address: in its room the ball stands there and blinks, and a soft
+; ping says this is the room.
+        lda pend
+        bne .noaddr
+        INROOM
+        bne .noaddr
+        ifconst TESTJOB
+        lda #110
+        else
+        lda AddrX,x
+        endif
+        sta pedX+2
+        lda frame
+        and #8
+        beq .hide
+        ifconst TESTJOB
+        lda #46
+        else
+        lda AddrY,x
+        endif
+        .byte $2C
+.hide   lda #$FF
+        sta pedY+2
+        lda frame
+        and #$3C
+        bne .noaddr
+        lda #5
+        .byte $2C
+.noaddr lda #0
+        sta AUDV1
+        lda #4
+        sta AUDC1
+        lda #7
+        sta AUDF1
+
+; The clock's bar: it shrinks to the middle.
+        lda time
+        cmp #8
+        bcc .t2
+        lda #8
+.t2     tay
+        lda HiBits,y
+        sta tb2
+        lda time
+        sec
+        sbc #8
+        bcs .t1a
+        lda #0
+.t1a    cmp #8
+        bcc .t1
+        lda #8
+.t1     tay
+        lda LoBits,y
+        sta tb1
+        lda time
+        sec
+        sbc #16
+        bcs .t0
+        lda #0
+.t0     tay
+        lda HiBits,y
+        sta tb0
+        ldy job
+        lda JobCol,y
+        ldy time
+        cpy #5
+        bcs .hc
+        lda #$44                ; red when time is short
+.hc     sta hudCol
+
+        lda carWait
+        beq .go
+        dec carWait
+        jmp .cardone
+.go     lda room
+        and #3
+        tax
+        lda carX
+        clc
+        adc CarDX,x
+        jsr WrapX
+        sta carX
+.cardone
+
+; This district's colours, by night or by day.
+        ldx dist
+        lda SWCHB
+        and #8
+        beq .day
+        lda ColNLo,x
+        sta colp
+        lda ColNHi,x
+        sta colp+1
+        lda #0
+        beq .sky
+.day    lda ColDLo,x
+        sta colp
+        lda ColDHi,x
+        sta colp+1
+        lda #$04
+.sky    sta bgCol
+
+; The van's picture for its facing, placed so that step Y reads the right row.
+        ldy vanF
+        sec
+        lda VanLo,y
+        sbc vanY
+        sta vanP
+        lda VanHi,y
+        sbc #0
+        sta vanP+1
+        lda VanSize,y
+        ora #$10                ; missiles 2 dots wide
+        sta NUSIZ0
+        sec
+        lda #YTOP+1
+        sbc vanY
+        sta vanCnt
+        lda vanX
+        clc
+        adc VanOff,y
+        sta dX
+
+        lda room
+        and #3
+        tax
+        sec
+        lda #<CarGfx
+        sbc CarY,x
+        sta carP
+        lda #>CarGfx
+        sbc #0
+        sta carP+1
+        sec
+        lda #YTOP+1
+        sbc CarY,x
+        sta carCnt
+        lda CarCol,x
+        sta COLUP1
+        lda #$15                ; double width, and a missile 2 dots wide
+        sta NUSIZ1
+        lda carX
+        sec
+        sbc #1                  ; a double-width picture starts a dot late
+        sta dCarX
+
+        lda #$1E                ; a yellow van
+        sta COLUP0
+        lda #$31                ; mirror the playfield; a ball 8 dots wide
+        sta CTRLPF
+
+        lda sndT
+        beq .quiet
+        dec sndT
+.quiet  sta AUDV0
+        lda sndC
+        sta AUDC0
+        lda sndF
+        sta AUDF0
+
+        lda dX
+        ldx #0
+        jsr PosObj
+        lda dCarX
+        ldx #1
+        jsr PosObj
+        lda pedX
+        ldx #2
+        jsr PosObj
+        lda pedX+1
+        ldx #3
+        jsr PosObj
+        lda pedX+2
+        ldx #4
+        jsr PosObj
+        sta WSYNC
+        sta HMOVE
+        sta CXCLR
+
+.wait   lda INTIM
+        bne .wait
+        sta WSYNC
+        lda #0
+        sta VBLANK
+        sta COLUBK
+        lda hudCol              ; the clock, three TV lines deep
+        sta COLUPF
+        lda tb0
+        sta PF0
+        lda tb1
+        sta PF1
+        lda tb2
+        sta PF2
+        sta WSYNC
+        sta WSYNC
+        sta WSYNC
+        lda #0
+        sta PF0
+        sta PF1
+        sta PF2
+        ldx #TOPGAP-3
+.tg     sta WSYNC
+        dex
+        bne .tg
+        lda bgCol
+        sta COLUBK
+        jmp ToKernel
+TOPGAP  = 20                    ; set by measuring
+
+Overscan:
+.owait  lda INTIM
+        bne .owait
+        jmp Frame
+
+; -------------------------------------------------------------------- the map
+; A block for each room found, 10 across and 6 down. The left half of the
+; screen takes player 0's colour and the right half player 1's, so the four
+; districts show in their own colours. The van's room blinks.
+MapFrame:
+        lda #0
+        sta AUDV0
+        sta AUDV1
+        sta CXCLR
+        jsr Blink
+.mwait  lda INTIM
+        bne .mwait
+        sta WSYNC
+        lda #0
+        sta VBLANK
+        sta COLUBK
+        lda #2                  ; no mirror; halves in the players' colours
+        sta CTRLPF
+        ldx #MAPTOP
+.mt     sta WSYNC
+        dex
+        bne .mt
+        jsr MapEdge             ; a line along the top of the town
+        ldx #0
+.mrow   ldy #0
+        cpx #18
+        bcc .mcol
+        ldy #2
+.mcol   lda DistCol,y
+        sta COLUP0
+        lda DistCol+1,y
+        sta COLUP1
+; Each room is eight TV lines: the middle two also show the road to the
+; rooms beside it. Then five lines of the roads down, and one of nothing.
+        ldy #3
+.ml1 sta WSYNC
+        lda mapR,x
+        sta PF0
+        lda mapR+1,x
+        sta PF1
+        lda mapR+2,x
+        sta PF2
+        nop
+        nop
+        nop
+        lda mapR+3,x            ; the right half, once the left has gone by
+        sta PF0
+        lda mapR+4,x
+        sta PF1
+        nop
+        nop
+        lda mapR+5,x
+        sta PF2
+        dey
+        bne .ml1
+        ldy #2
+.ml2 sta WSYNC
+        lda hmR,x
+        sta PF0
+        lda hmR+1,x
+        sta PF1
+        lda hmR+2,x
+        sta PF2
+        nop
+        nop
+        nop
+        lda hmR+3,x            ; the right half, once the left has gone by
+        sta PF0
+        lda hmR+4,x
+        sta PF1
+        nop
+        nop
+        lda hmR+5,x
+        sta PF2
+        dey
+        bne .ml2
+        ldy #3
+.ml3 sta WSYNC
+        lda mapR,x
+        sta PF0
+        lda mapR+1,x
+        sta PF1
+        lda mapR+2,x
+        sta PF2
+        nop
+        nop
+        nop
+        lda mapR+3,x            ; the right half, once the left has gone by
+        sta PF0
+        lda mapR+4,x
+        sta PF1
+        nop
+        nop
+        lda mapR+5,x
+        sta PF2
+        dey
+        bne .ml3
+        ldy #5
+.ml4 sta WSYNC
+        lda vlR,x
+        sta PF0
+        lda vlR+1,x
+        sta PF1
+        lda vlR+2,x
+        sta PF2
+        nop
+        nop
+        nop
+        lda vlR+3,x            ; the right half, once the left has gone by
+        sta PF0
+        lda vlR+4,x
+        sta PF1
+        nop
+        nop
+        lda vlR+5,x
+        sta PF2
+        dey
+        bne .ml4
+        sta WSYNC
+        lda #0
+        sta PF0
+        sta PF1
+        sta PF2
+        txa
+        clc
+        adc #6
+        tax
+        cpx #36
+        beq .mend
+        jmp .mrow
+.mend
+        jsr MapEdge             ; a line along the bottom
+        lda #$31
+        sta CTRLPF
+        ldx #MAPBOT
+.mb     sta WSYNC
+        dex
+        bne .mb
+        jmp AfterTown
+MAPTOP  = 34                    ; set by measuring
+MAPBOT  = 52
+
+; A grey line the width of the town, then a gap: six TV lines.
+MapEdge:
+        sta WSYNC
+        lda #$04
+        sta COLUP0
+        sta COLUP1
+        lda #$F0
+        sta PF0
+        lda #$FF
+        sta PF1
+        sta PF2
+        sta WSYNC
+        sta WSYNC
+        lda #0
+        sta PF0
+        sta PF1
+        sta PF2
+        sta WSYNC
+        sta WSYNC
+        sta WSYNC
+        rts
+
+; Turn the van's room's block over on every other third of a second, and
+; the address's room twice as fast, found or not: the firm knows where the
+; address is even if the driver has never been there. Done before the
+; picture starts; Unblink puts the blocks back as they were.
+Blink:  jsr Unblink
+        jsr Roads
+        lda frame
+        and #16
+        beq .nb1
+        inc blV
+        ldx ry
+        ldy rx
+        jsr Flip
+.nb1    lda frame
+        and #8
+        beq .nb2
+        ldx tgt
+        stx blT
+        ldy AddrCol,x
+        lda AddrRow,x
+        tax
+        jsr Flip
+.nb2    rts
+Unblink:
+        lda blV
+        beq .ub1
+        lda #0
+        sta blV
+        ldx ry
+        ldy rx
+        jsr Flip
+.ub1    ldx blT
+        bmi .ub2
+        lda #$FF
+        sta blT
+        ldy AddrCol,x
+        lda AddrRow,x
+        tax
+        jsr Flip
+.ub2    rts
+; The block of the room in row X, column Y.
+Flip:   lda Times6,x
+        clc
+        adc MapByte,y
+        tax
+        lda mapR,x
+        eor MapMask,y
+        sta mapW,x
+        lda hmR,x
+        eor MapMask,y
+        sta hmW,x
+        rts
+
+; The map's roads. A thin line joins a room to each room it has a road to,
+; for the rooms found and for the address's room, found or not. One row of
+; the town is worked out each frame, so the lines take a tenth of a second
+; to appear.
+Roads:  ldx lrow
+        bpl .rrow
+        lda #0
+        ldx #71
+.rclr   sta hmW,x
+        dex
+        bpl .rclr
+        sta lrow
+        rts
+.rrow   ldy Times6,x
+        ldx #6                  ; the row's blocks
+.rcp    lda mapR,y
+        sta hmW,y
+        iny
+        dex
+        bne .rcp
+        lda #9
+        sta lcol
+.rcol   ldx lrow
+        ldy lcol
+        lda Times6,x
+        clc
+        adc MapByte,y
+        sta tPF0                ; where this room's block is kept
+        tax
+        lda mapR,x
+        and MapMask,y
+        bne .ryes
+        ldx tgt
+        lda AddrCol,x
+        cmp lcol
+        bne .rnext
+        lda AddrRow,x
+        cmp lrow
+        bne .rnext
+.ryes   ldx tPF0                ; the main road, to the right
+        lda hmR,x
+        ora GapMask,y
+        sta hmW,x
+        cpy #0
+        beq .rnl
+        ldx lrow                ; and to the left
+        lda Times6,x
+        clc
+        adc MapByte-1,y
+        tax
+        lda hmR,x
+        ora GapMask-1,y
+        sta hmW,x
+.rnl    ldx lrow
+        lda Times10,x
+        clc
+        adc lcol
+        sta tPF1                ; the room's number
+        tax
+        lda LinkDn,x            ; a road down
+        beq .rnd
+        ldx tPF0
+        lda vlR,x
+        ora MapMid,y
+        sta vlW,x
+.rnd    ldx tPF1                ; a road up
+        cpx #10
+        bcc .rnext
+        lda LinkDn-10,x
+        beq .rnext
+        ldx tPF0
+        lda vlR-6,x
+        ora MapMid,y
+        sta vlW-6,x
+.rnext  dec lcol
+        bpl .rcol
+        ldx lrow
+        inx
+        cpx #6
+        bcc .rset
+        ldx #0
+.rset   stx lrow
+        rts
+
+; ----------------------------------------------------------------------- jobs
+; The clock. When it runs out the parcel is lost and another job is offered.
+Clock:  dec tick
+        bne .ck
+        lda unitLen
+        sta tick
+        dec time
+        bne .ck
+        ldx #7                  ; TOO LATE
+        jsr Say
+        lda #120
+        sta msgT
+        lda #6
+        sta sndC
+        lda #33
+        sta sndF
+        lda #20
+        sta sndT
+        lda #3                  ; the next job is chosen after the picture
+        sta pend
+.ck     rts
+
+; The van has run onto the address. Choosing the next one takes a while,
+; so it waits until the picture has been drawn (see NextJob).
+JobDone:
+        lda rng                 ; the player's timing stirs the dice
+        eor frame
+        bne .jd0
+        lda #$A7
+.jd0    sta rng
+        lda #$FF                ; the address is gone at once
+        sta pedY+2
+        lda job
+        bne .deliv
+        lda #1
+        sta pend
+        lda #10
+        bne .jsnd
+.deliv  jsr Pay
+        inc done
+        ldx #6                  ; PAID, for two seconds, then the next job
+        jsr Say
+        lda #120
+        sta msgT
+        lda #2
+        sta pend
+        lda #5
+.jsnd   sta sndF
+        lda #4
+        sta sndC
+        lda #15
+        sta sndT
+        rts
+
+; After the picture: choose the address that was asked for.
+NextJob:
+        lda pend
+        beq .nj
+        cmp #1
+        bne .njg
+        jsr PickDrop            ; collected: say where it goes
+        lda #0
+        sta msgT
+        jsr SayJob
+        jmp .njd
+.njg    jsr PickGet             ; the line says so when its message is over
+.njd    lda mapUp               ; the map is up: its roads are drawn afresh
+        beq .njm
+        lda #$FF
+        sta lrow
+.njm    lda #0
+        sta pend
+        jsr ResetCross
+.nj     rts
+
+; Pay: 2, and 2 for each room of the trip, and 1 for each fifth of the clock
+; left. Kept as decimal digits.
+Pay:    lda jobD
+        asl
+        clc
+        adc #2
+        sta pay
+        lda time
+        lsr
+        lsr
+        clc
+        adc pay
+        ldx #0
+.p10    cmp #10
+        bcc .p1s
+        sbc #10
+        inx
+        bne .p10
+.p1s    sta pay
+        txa
+        asl
+        asl
+        asl
+        asl
+        ora pay
+        sta pay
+        sed
+        clc
+        adc cash+1
+        sta cash+1
+        lda cash
+        adc #0
+        sta cash
+        cld
+        rts
+
+; Choose the next address. It is never in the van's room, and at first it
+; is near: within 2 rooms, then one more for every two deliveries. Sixteen
+; throws of the dice at most; if none will do, the next address in the list.
+PickGet:
+        lda #0
+        beq Pick
+PickDrop:
+        lda #1
+Pick:   sta job
+        lda #16
+        sta tPF0
+.try    dec tPF0
+        beq .list
+        lda rng
+        lsr
+        bcc .rn
+        eor #$B8
+.rn     sta rng
+        and #63
+        cmp #40
+        bcs .try
+        cmp tgt
+        beq .try
+        tax
+        jsr Dist
+        beq .try
+        sta jobD
+        lda done
+        lsr
+        clc
+        adc #2
+        cmp jobD
+        bcc .try
+        bcs .take
+.list   ldx tgt
+.next   inx
+        cpx #40
+        bcc .n40
+        ldx #0
+.n40    jsr Dist
+        beq .next
+        sta jobD
+.take   stx tgt
+        lda jobD                ; the clock: longer for a longer trip
+        cmp #9
+        bcc .len
+        lda #8
+.len    tay
+        lda ClockLen,y
+        sta unitLen
+        sta tick
+        lda #20
+        sta time
+        rts
+
+; How many rooms across and down, added, from the van to address X.
+Dist:   lda AddrCol,x
+        sec
+        sbc rx
+        bcs .dx
+        eor #$FF
+        adc #1
+.dx     sta tPF1
+        lda AddrRow,x
+        sec
+        sbc ry
+        bcs .dy
+        eor #$FF
+        adc #1
+.dy     clc
+        adc tPF1
+        rts
+
+; The job's line: GET or TO, and the address's name.
+SayJob: ldx #8
+        lda job
+        beq .sj
+        inx
+.sj     jmp Say
+
+; Send the third person back to cross the road.
+ResetCross:
+        lda room
+        and #3
+        tax
+        lda CrossX,x
+        sta pedX+2
+        lda #54
+        sta pedY+2
+        lda #$FF
+        sta pedDir
+        rts
+
+; ---------------------------------------------------------------- the text line
+; Twelve letters under the town. The two players are each drawn three times,
+; 16 dots apart, and placed 8 dots from each other, so their six pictures
+; stand side by side: 48 dots. Each picture must be given its byte while the
+; beam is still on the picture before it, so the timing below is exact.
+TEXTX   = 58                    ; the line's left edge
+        if <. > 130             ; keep the loop below inside one page. The
+        align 256               ; padding goes here, before the routine,
+        endif                   ; where nothing runs into it
+AfterTown:
+        sta WSYNC
+        lda #0
+        sta COLUBK
+        lda #TEXTX
+        ldx #0
+        jsr PosObj
+        lda #TEXTX+8
+        ldx #1
+        jsr PosObj
+        sta WSYNC
+        sta HMOVE
+        lda #3                  ; three close copies
+        sta NUSIZ0
+        sta NUSIZ1
+        lda #1                  ; each player waits for the other's byte
+        sta VDELP0
+        sta VDELP1
+        ldx #$0E
+        lda txtCol              ; dark while a new line is being made
+        cmp #6
+        bcs .lit
+        ldx #0
+.lit    stx COLUP0
+        stx COLUP1
+        lda #4
+        sta txtRow
+        lda #9                  ; five rows of two TV lines
+        sta txtLine
+.tl     sta WSYNC
+        ldy txtRow
+        lda txt,y
+        sta GRP0
+        lda txt+5,y
+        sta GRP1
+        lda txt+10,y
+        sta GRP0
+        lda txt+25,y
+        sta txtTmp
+        ldx txt+20,y
+        lda txt+15,y
+        ldy txtTmp
+        sta GRP1
+        stx GRP0
+        sty GRP1
+        sta GRP0
+        dec txtLine
+        bmi .tdone
+        lda txtLine
+        lsr
+        sta txtRow
+        bpl .tl
+.tdone
+        if >.tl != >.
+        echo "The text line crosses a page"
+        err
+        endif
+        sta WSYNC
+        lda #2
+        sta VBLANK
+        lda #0
+        sta GRP0
+        sta GRP1
+        sta GRP0
+        sta VDELP0
+        sta VDELP1
+        lda #TOVER
+        sta TIM64T
+        jsr NextJob
+        jsr Compose
+        jmp Overscan
+TOVER   = 33                    ; set by measuring
+
+; Make one byte across of the text line, two letters, if the line has
+; changed. One a frame, so a new line takes six frames to appear.
+Compose:
+        ldx txtCol
+        cpx #6
+        bcs .cdone
+        txa
+        asl
+        tay
+        lda msgR,y              ; the two letters' places in Glyph
+        sta tPF0
+        lda msgR+1,y
+        sta tPF1
+        lda #5
+        sta tPF2
+        lda ColBase,x
+        tax
+.crow   ldy tPF1
+        lda Glyph,y
+        lsr
+        lsr
+        lsr
+        lsr
+        sta txtTmp
+        ldy tPF0
+        lda Glyph,y
+        ora txtTmp
+        sta txt,x
+        inc tPF0
+        inc tPF1
+        inx
+        dec tPF2
+        bne .crow
+        inc txtCol
+.cdone  rts
+
+; Show message X. Message 0 has the cash written in, 6 the pay, and 8 and 9
+; the address's name.
+Say:    stx msgId
+        lda MsgLo,x
+        sta ptr
+        lda MsgHi,x
+        sta ptr+1
+        ldy #11
+.say    lda (ptr),y
+        sta msgW,y
+        dey
+        bpl .say
+        cpx #0
+        beq .cash
+        cpx #6
+        beq .paid
+        cpx #8
+        bcs .name
+.said   lda #0
+        sta txtCol
+        rts
+.cash   lda cash
+        jsr HiDigit
+        sta msgW+8
+        lda cash
+        jsr LoDigit
+        sta msgW+9
+        lda cash+1
+        jsr HiDigit
+        sta msgW+10
+        lda cash+1
+        jsr LoDigit
+        sta msgW+11
+        jmp .said
+.paid   lda pay
+        jsr HiDigit
+        sta msgW+10
+        lda pay
+        jsr LoDigit
+        sta msgW+11
+        jmp .said
+.name   lda tgt                 ; the name is 8 letters at Names + 8 x tgt
+        lsr
+        lsr
+        lsr
+        lsr
+        lsr
+        sta ptr+1
+        lda tgt
+        asl
+        asl
+        asl
+        clc
+        adc #<Names
+        sta ptr
+        lda ptr+1
+        adc #>Names
+        sta ptr+1
+        ldy #7
+.nm     lda (ptr),y
+        sta msgW+4,y
+        dey
+        bpl .nm
+        bmi .said
+; A decimal digit of A as a place in Glyph.
+HiDigit:
+        lsr
+        lsr
+        lsr
+        lsr
+LoDigit:
+        and #$0F
+        tay
+        lda Times5,y
+        clc
+        adc #DIGIT0
+        rts
+
+; ------------------------------------------------------------------- routines
+Commit: ldx #3
+.c      lda room,x
+        sta good,x
+        dex
+        bpl .c
+        rts
+
+; Put the van back where it last touched nothing. It never crosses rooms.
+Restore:
+        ldx #3
+.r      lda good,x
+        sta room,x
+        dex
+        bpl .r
+        rts
+
+; The van has come into a room: fetch its rows, start its car and people,
+; mark it found, and say so.
+NewRoom:
+        lda #24
+        sta pedX
+        lda #132
+        sta pedX+1
+        lda #54                 ; the top pavement
+        sta pedY
+        lda #40                 ; the bottom pavement
+        sta pedY+1
+        jsr ResetCross
+        lda vanX                ; the car starts half a screen from the van
+        clc
+        adc #80
+        jsr WrapX
+        sta carX
+        lda #0
+        sta carWait
+
+        ldx room
+        lda RoomLo,x
+        sta ptr
+        lda RoomHi,x
+        sta ptr+1
+        ldy #59
+        jsr CopyRoom
+
+        ldx ry                  ; its block on the map
+        lda Times6,x
+        ldx rx
+        clc
+        adc MapByte,x
+        tay
+        lda mapR,y
+        and MapMask,x
+        bne .known
+        lda mapR,y
+        ora MapMask,x
+        sta mapW,y
+        sed
+        clc
+        lda found
+        adc #1
+        sta found
+        cld
+.known  ldx room
+        lda RoomDist,x
+        cmp dist
+        beq .same
+        sta dist                ; a new district: name it for a while
+        clc
+        adc #2
+        tax
+        lda #150
+        sta msgT
+        jmp Say
+.same   rts
+
+; Bring A back into 0-159 after adding or taking away a little.
+WrapX:  cmp #160
+        bcc .ok
+        cmp #208
+        bcs .neg
+        sbc #159
+        rts
+.neg    adc #159
+.ok     rts
+
+; Put object X with its left edge at screen dot A.
+        if <. > 224             ; keep the loop inside one page
+        align 256
+        endif
+PosObj: clc
+        adc PosFix,x
+        cmp #160
+        bcc .in
+        sbc #160
+.in     sec
+        sta WSYNC
+.div    sbc #15
+        bcs .div
+        eor #7
+        asl
+        asl
+        asl
+        asl
+        sta HMP0,x
+        sta RESP0,x
+        rts
+        if >.div != >.
+        echo "The positioning loop crosses a page"
+        err
+        endif
+
+; The positioning routine's offset, measured: players, then missiles and ball.
+PosFix: .byte 3,3,4,4,4
+VanLo:  .byte <VanUp,<VanDn,<VanLt,<VanRt
+VanHi:  .byte >VanUp,>VanDn,>VanLt,>VanRt
+VanSize: .byte 0,0,5,5
+VanOff: .byte 0,0,$FD,$FD         ; keeps the van's middle still as it turns
+; Four kinds of traffic, taken in turn across the town. Cars keep left.
+CarDX:  .byte 1,$FF,$FF,1
+CarBack: .byte $F8,8,8,$F8
+CarY:   .byte 50,42,42,50
+CarCol: .byte $46,$AC,$0E,$C8
+CrossX: .byte 56,100,120,64       ; where the third person crosses
+ColBase: .byte 0,5,10,15,20,25
+Times5: .byte 0,5,10,15,20,25,30,35,40,45
+Times6: .byte 0,6,12,18,24,30
+; A room's three blocks on the map: which of its row's six bytes, and which
+; bits. Rooms are 4 blocks apart, so 10 fill the playfield's 40.
+MapByte: .byte 0,1,1,2,2,3,4,4,5,5
+MapMask: .byte $70,$E0,$0E,$07,$70,$70,$E0,$0E,$07,$70
+GapMask: .byte $80,$10,$01,$08,$80,$80,$10,$01,$08,$00   ; the block to a room's right
+MapMid: .byte $20,$40,$04,$02,$20,$20,$40,$04,$02,$20    ; a room's middle block
+Times10: .byte 0,10,20,30,40,50
+DistCol: .byte $5A,$9A,$2A,$CA    ; the districts on the map
+JobCol: .byte $1E,$C8             ; yellow to collect, green to deliver
+HiBits: .byte $00,$80,$C0,$E0,$F0,$F8,$FC,$FE,$FF
+LoBits: .byte $00,$01,$03,$07,$0F,$1F,$3F,$7F,$FF
+; Frames to a step of the clock, by rooms to go: 23 seconds for the room next
+; door, 8 more for each room further, up to 79.
+ClockLen: .byte 45,69,93,117,141,165,189,213,237
+        include "text.inc"
+        STUB 1
+
+; ===================================================================== bank 2
+        BANK 2
+        include "town.inc"
+        STUB 2
+
+; ============================================================ banks 3 to 7
+        BANK 3
+        STUB 3
+        BANK 4
+        STUB 4
+        BANK 5
+        STUB 5
+        BANK 6
+        STUB 6
+        BANK 7
+        STUB 7

@@ -706,6 +706,9 @@ Blink:  lda frame
 ; stand side by side: 48 dots. Each picture must be given its byte while the
 ; beam is still on the picture before it, so the timing below is exact.
 TEXTX   = 58                    ; the line's left edge
+        if <. > 130             ; keep the loop below inside one page. The
+        align 256               ; padding goes here, before the routine,
+        endif                   ; where nothing runs into it
 AfterTown:
         sta WSYNC
         lda #0
@@ -735,9 +738,6 @@ AfterTown:
         sta txtRow
         lda #9                  ; five rows of two TV lines
         sta txtLine
-        if <. > 180             ; keep the loop inside one page
-        align 256
-        endif
 .tl     sta WSYNC
         ldy txtRow
         lda txt,y

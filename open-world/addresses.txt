@@ -1,0 +1,40 @@
+BAKERY    OLD TOWN     room 3 across, 1 down
+CHAPEL    OLD TOWN     room 4 across, 1 down
+MARKET    OLD TOWN     room 1 across, 2 down
+LIBRARY   OLD TOWN     room 2 across, 2 down
+CHEMIST   OLD TOWN     room 4 across, 2 down
+COBBLER   OLD TOWN     room 5 across, 2 down
+TAILOR    OLD TOWN     room 1 across, 3 down
+BUTCHER   OLD TOWN     room 3 across, 3 down
+GROCER    OLD TOWN     room 4 across, 3 down
+FLORIST   OLD TOWN     room 5 across, 3 down
+QUAYSIDE  THE DOCKS    room 6 across, 1 down
+CUSTOMS   THE DOCKS    room 7 across, 1 down
+FISHERY   THE DOCKS    room 8 across, 1 down
+CHANDLER  THE DOCKS    room 9 across, 1 down
+DRY DOCK  THE DOCKS    room 10 across, 1 down
+NET SHED  THE DOCKS    room 8 across, 2 down
+ICEHOUSE  THE DOCKS    room 9 across, 2 down
+PIER 3    THE DOCKS    room 10 across, 2 down
+BOATYARD  THE DOCKS    room 7 across, 3 down
+ROPEWALK  THE DOCKS    room 10 across, 3 down
+TANNERY   THE WORKS    room 1 across, 4 down
+THE MILL  THE WORKS    room 2 across, 4 down
+FORGE     THE WORKS    room 3 across, 4 down
+FOUNDRY   THE WORKS    room 1 across, 5 down
+GASWORKS  THE WORKS    room 2 across, 5 down
+SAWMILL   THE WORKS    room 3 across, 5 down
+BREWERY   THE WORKS    room 4 across, 5 down
+POTTERY   THE WORKS    room 1 across, 6 down
+PRINTERS  THE WORKS    room 4 across, 6 down
+KILN ROW  THE WORKS    room 5 across, 6 down
+VILLA     THE HEIGHTS  room 6 across, 4 down
+MANOR     THE HEIGHTS  room 7 across, 4 down
+ORCHARD   THE HEIGHTS  room 10 across, 4 down
+NURSERY   THE HEIGHTS  room 6 across, 5 down
+SCHOOL    THE HEIGHTS  room 7 across, 5 down
+SURGERY   THE HEIGHTS  room 8 across, 5 down
+TEA ROOM  THE HEIGHTS  room 9 across, 5 down
+PAVILION  THE HEIGHTS  room 10 across, 5 down
+CINEMA    THE HEIGHTS  room 8 across, 6 down
+STATION   THE HEIGHTS  room 9 across, 6 down

@@ -1,0 +1,35 @@
+# Dot & Dash, the open-world game. `make` builds it, `make run` plays it in Stella,
+# `make check` runs it without a window and counts the TV lines.
+
+ROM      := build/openworld.bin
+DASM_INC := $(shell dirname $$(dirname $$(readlink -f $$(which dasm))))/machines/atari2600
+CHECK    := node $(HOME)/.claude/skills/atari-2600/scripts/check.mjs
+
+all: $(ROM)
+
+build/town.inc: tools/make_town.py
+	@mkdir -p build
+	python3 tools/make_town.py build
+
+$(ROM): src/openworld.asm build/town.inc
+	dasm src/openworld.asm -Ibuild -I$(DASM_INC) -f3 -v0 -o$@ -lbuild/openworld.lst -sbuild/openworld.sym
+	@size=$$(wc -c < $@); if [ $$size -ne 32768 ]; then echo "FAIL: ROM is $$size bytes, not 32768"; exit 1; fi
+
+# A test build: the job's address stands on the main road in every room, so
+# a scripted drive can collect and deliver.
+build/testjob.bin: src/openworld.asm build/town.inc
+	dasm src/openworld.asm -Ibuild -I$(DASM_INC) -f3 -v0 -DTESTJOB=1 -o$@ -sbuild/testjob.sym
+# A test build with every room found, the most work the map has to do.
+build/testfull.bin: src/openworld.asm build/town.inc
+	dasm src/openworld.asm -Ibuild -I$(DASM_INC) -f3 -v0 -DTESTFULL=1 -o$@ -sbuild/testfull.sym
+
+run: $(ROM)
+	stella $(ROM)
+
+check: $(ROM)
+	$(CHECK) $(ROM) --png build/openworld.png
+
+clean:
+	rm -rf build
+
+.PHONY: all run check clean

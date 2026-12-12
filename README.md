@@ -9,7 +9,7 @@ A courier game for the **Atari 2600**. You drive the firm's van round a town of 
 | | Where it is |
 | --- | --- |
 | **The arcade game**, an 8K cartridge | Plays as a test build: a title, four rooms that wrap round, traffic, people, parcel jobs against a clock that speeds up, a map on held fire, a score and three lives. Not yet run on a real console. [`arcade/`](arcade/) |
-| **The open-world game** | A brief and a draft specification. Nothing built. [`BRIEF.md`](BRIEF.md), [`docs/01-spec.md`](docs/01-spec.md) |
+| **The open-world game**, a 32K cartridge | Early: a town of sixty rooms in four districts, jobs with named addresses, a clock, pay and a map that fills in. No title, options or anything to buy yet. [`open-world/`](open-world/), [`docs/01-spec.md`](docs/01-spec.md) |
 
 ## Read
 
@@ -21,6 +21,7 @@ A courier game for the **Atari 2600**. You drive the firm's van round a town of 
 | [`look-test/README.md`](look-test/README.md) | The first test ROM, kept as it was when the look was judged |
 | [`text-test/README.md`](text-test/README.md) | Test ROM 1 for the open-world game: twelve letters under the town |
 | [`town-test/README.md`](town-test/README.md) | Test ROM 2: sixty rooms in a 32K cartridge, with city limits and a map that fills in |
+| [`open-world/README.md`](open-world/README.md) | The open-world game, milestone 2: jobs with named addresses, a clock and pay, in the town of sixty rooms |
 | [`PRIOR-ART.md`](PRIOR-ART.md) | The games this one learns from, and their makers |
 | [`AI-USE.md`](AI-USE.md) | Which parts generative AI models made, what Michael did, and how the work is checked |
 | [`site/manual.html`](site/manual.html) | The arcade game's manual, as the firm's handbook for drivers. [Read it on the site](https://dot-and-dash.retroverse.studio/manual.html) |
