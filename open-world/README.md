@@ -1,6 +1,6 @@
 # Dot & Dash, the open-world game
 
-Milestones 2 and 3 of the spec (`../docs/01-spec.md`): jobs in the town, with a title, options and an end to the shift. Named addresses, a clock, pay, a map that shows the roads. A 32K cartridge of the kind called F4SC, with no ARM chip.
+Milestones 2 to 4 of the spec (`../docs/01-spec.md`): jobs in the town, with a title, options, a shift that runs from morning to night, rain, and an end to the shift. Named addresses, a clock, pay, a map that shows the roads. A 32K cartridge of the kind called F4SC, with no ARM chip.
 
 ![The title, the options, the courier walking to the van, and the end of the shift](front-screens.png)
 
@@ -17,27 +17,38 @@ make check   run it without a window and count the TV lines
 | --- | --- | --- |
 | Stick | Arrow keys | Drive. On the options, up and down choose a line, left and right change it |
 | Fire | Space | On the title and the options: go on. Driving, held: the map, and the cash so far |
-| Colour/B&W switch | F3 colour, F4 B&W | Turns the LIGHT option over: night to day, or day to night |
+| Colour/B&W switch | F3 colour, F4 B&W | B&W turns the light to its opposite: day to night, morning to dusk |
 | Select | F1 (Fn+F1 on a Mac laptop) | Knock off early: straight to the end of the shift |
 | Reset | F2 (Fn+F2 on a Mac laptop) | Back to the title |
 
 ## The game so far
 
 - **Title.** The name, the depot and the van. Fire goes to the options.
-- **Options.** Five lines. GAME is EASY, NORMAL or HARD, and sets the lines below it; changing CLOCK or MAP MARK by hand turns it to CUSTOM.
+- **Options.** Six lines. GAME is EASY, NORMAL or HARD, and sets the lines below it; changing CLOCK, MAP MARK or WEATHER by hand turns it to CUSTOM.
 
 | Line | Choices | Easy | Normal | Hard |
 | --- | --- | --- | --- | --- |
 | CLOCK | LONG (a third longer), NORMAL, SHORT (a quarter shorter), OFF | LONG | NORMAL | SHORT |
 | MAP MARK | ON: the map blinks the address's room and shows its roads. OFF: it does not | ON | ON | OFF |
-| LIGHT | NIGHT, DAY | | | |
+| WEATHER | DRY, VARY (it may turn every half minute or so), WET | DRY | VARY | VARY |
+| LIGHT | CYCLE (morning, day, dusk, night), DAY, NIGHT | | | |
 | SOUND | ON, OFF | | | |
 
 - **Leaving.** Fire on the options, and the courier walks from the depot to the van and it drives off. About three seconds. Fire skips it.
+- **The day.** On LIGHT CYCLE the shift is four parts of two minutes: morning, day, dusk and night. Each has its own colours. A change fades in over a second and the line names it: `MIDDAY`, `DUSK`, `NIGHT`.
+
+![The options, and the town at three parts of the day, each caught part way through its fade](day-parts.png)
+
+- **Rain.** The people on the pavements go indoors and rain falls in their place, with a hiss: two dashed columns each frame, in new places every time, so it reads as rain all over the screen.
+
+![Rain](rain.png)
+
+  Still on rain: On a wet road the van slides on five dots after you let go of the stick. The line says `RAIN` and `RAIN STOPS`.
+- **People.** Four walk the pavements, two each way. The console has only two missiles to draw them with, so two are shown one frame and the other two the next; they flicker a little. Now and then one turns up a lane and is gone, and later comes out of a lane somewhere along the road. Every person is the same size, 2 dots wide and two steps tall, the one crossing the road included; the address keeps its wide dash.
 - **The shift** is eight minutes. When the time is up with a parcel aboard, the line says `LAST JOB` and the shift ends when that parcel is delivered or lost. Otherwise it ends at once.
 - **End of shift.** Parcels delivered and lost, the shift's pay, the total over every shift since the console was switched on, and a rank by the total: TRAINEE, DRIVER from 100, SENIOR from 300, PARTNER from 600. Fire goes back to the title. The options and the total are kept; nothing is saved when the console is switched off.
 
-The spec's COMPASS, TRAFFIC and WEATHER lines are left off the options until they do something, in milestone 4. The spec's CLOCK was a number of seconds a leg; here the clock still depends on the distance, and the option stretches or shrinks it.
+The spec's COMPASS and TRAFFIC lines are left off the options until they do something. The spec's CLOCK was a number of seconds a leg; here the clock still depends on the distance, and the option stretches or shrinks it.
 
 - The line under the picture gives the job: `GET BUTCHER`, then, with the parcel aboard, ` TO CHAPEL`.
 - There are 40 addresses, ten in each district. `addresses.txt` lists them and `town.png` shows each as a white mark. An address is a blinking dash on a side street, and a soft ping sounds while you are in its room.
@@ -73,8 +84,14 @@ These are the program checks. Michael plays each build in Stella; his notes go i
 - Handing over between the screens and the game gives one frame a few lines long, by the checker's count: one line going to the title or the end screen, and a dark frame on the way into the game.
 - Not tested by program: the Select switch (the checker cannot press it), LAST JOB, SOUND OFF, and what the map looks like with MAP MARK OFF.
 
+- Milestone 4: a test build whose day turns every few seconds (`make build/testcycle.bin`) went through morning, day, dusk and night with the three messages. WEATHER WET set rain from the start, and the van slid five dots after the stick was let go. A person was seen to come out of a lane and rejoin the pavement.
+- Three builds were driven at random for two and a half minutes each, with the map opened now and then: every frame 262 lines apart from the handover into the game.
+- Not tested by program: rain starting and stopping on VARY, and the B&W switch.
+
 ## Known gaps
 
+- The rain takes the van's colour and the car's, because a missile has its player's colour. The four people flicker for the same kind of reason: two missiles.
+- Dusk's road is a dark amber and morning's a dark grey. These are first guesses.
 - Money buys nothing yet. Vehicles, districts to unlock and ranks are milestone 5.
 - The title's street is plain: a block for the depot, a blocky van, a small courier.
 - Nothing shows how much of the shift is left.

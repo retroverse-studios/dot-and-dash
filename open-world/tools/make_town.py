@@ -201,6 +201,11 @@ START = (2, 1)                         # the depot's room: across, down
 
 NIGHT = [[0xC, 0x6, 0x4, 0x2], [0x6, 0x6, 0x6, 0x6], [0xA, 0x4, 0xA, 0x4]]
 DAY = [[0xE, 0xA, 0xA, 0x8], [0xC, 0xC, 0xC, 0xC], [0xE, 0xA, 0xE, 0xA]]
+MORNING = [[0xC, 0x8, 0x8, 0x6], [0xA, 0xA, 0xA, 0xA], [0xC, 0x8, 0xC, 0x8]]
+DUSK = [[0xE, 0x8, 0x6, 0x4], [0x8, 0x8, 0x8, 0x8], [0xC, 0x6, 0xC, 0x6]]
+# The four parts of a shift: each has its buildings' brightness and the
+# colour of the road. Morning's road is a dark grey, dusk's a dark amber.
+TIMES = [(MORNING, 0x02), (DAY, 0x04), (DUSK, 0x20), (NIGHT, 0x00)]
 RIM = 0xE
 DAY_ROAD = 0x04
 WIDTHS = [3, 4, 2, 5, 3]
@@ -330,28 +335,29 @@ def build():
 
 
 def colour_tables(bands):
-    """Night and day colours for the 96 steps the game counts: index 95 is
-    the top. The town's 20 rows are steps 87 down to 8."""
-    night, day = [], []
+    """Colours for the 96 steps the game counts, for each part of the shift:
+    index 95 is the top. The town's 20 rows are steps 87 down to 8."""
+    out = []
     starts = {first for first, _ in bands}
     ends = {first - 1 for first, _ in bands} | {ROWS - 1}
-    for y in range(96):
-        row, step = divmod(95 - y, STEPS)
-        r = row - 2
-        if not 0 <= r < ROWS:
-            night.append(0)
-            day.append(0)
-            continue
-        b = max(i for i, (first, _) in enumerate(bands) if first <= r)
-        hue = bands[b][1]
-        n, d = hue << 4 | NIGHT[b % 3][step], hue << 4 | DAY[b % 3][step]
-        if (step == 1 and r in starts) or (step == STEPS - 1 and r in ends):
-            n = d = hue << 4 | RIM                 # a bright rim round a band
-        if step == 0 and r in starts and r > 0:
-            n, d = 0, DAY_ROAD                     # a gap above a band, the road's colour
-        night.append(n)
-        day.append(d)
-    return night, day
+    for lums, road in TIMES:
+        cols = []
+        for y in range(96):
+            row, step = divmod(95 - y, STEPS)
+            r = row - 2
+            if not 0 <= r < ROWS:
+                cols.append(0)
+                continue
+            b = max(i for i, (first, _) in enumerate(bands) if first <= r)
+            hue = bands[b][1]
+            c = hue << 4 | lums[b % 3][step]
+            if (step == 1 and r in starts) or (step == STEPS - 1 and r in ends):
+                c = hue << 4 | RIM                 # a bright rim round a band
+            if step == 0 and r in starts and r > 0:
+                c = road                           # a gap above a band, the road's colour
+            cols.append(c)
+        out.append(cols)
+    return out
 
 
 def table(name, values, per=16):
@@ -381,7 +387,8 @@ ORDER = list(FONT)
 # Message 0 is the count of rooms found; the game writes its two digits.
 # Messages 0 and 6 have numbers the game writes in; 8 and 9 take a name.
 MESSAGES = ["CASH    0000", "CITY LIMITS"] + [name for name, _ in DISTRICTS] + \
-           ["PAID      00", "TOO LATE", "GET         ", " TO         ", "LAST JOB"]
+           ["PAID      00", "TOO LATE", "GET         ", " TO         ", "LAST JOB",
+            "MIDDAY", "DUSK", "NIGHT", "RAIN", "RAIN STOPS"]
 
 # Forty addresses, ten to a district. Eight letters at most.
 NAMES = [
@@ -436,15 +443,17 @@ def addresses(rooms):
 
 # The title, options and end-of-shift screens' words, 12 letters each.
 FRONT = [
-    "OPTIONS",
-    "GAME    EASY", "GAME  NORMAL", "GAME    HARD", "GAME  CUSTOM",
-    "CLOCK   LONG", "CLOCK NORMAL", "CLOCK  SHORT", "CLOCK    OFF",
-    "MAP MARK  ON", "MAP MARK OFF",
-    "LIGHT  NIGHT", "LIGHT    DAY",
-    "SOUND     ON", "SOUND    OFF",
-    "FIRE  STARTS", "PRESS FIRE", "",
-    "SHIFT OVER", "DELIVERED 00", "LOST      00", "PAY     0000", "TOTAL   0000",
-    "RANK TRAINEE", "RANK  DRIVER", "RANK  SENIOR", "RANK PARTNER",
+    ("OPTIONS", "OPTIONS"),
+    ("GAME", "GAME    EASY"), ("", "GAME  NORMAL"), ("", "GAME    HARD"), ("", "GAME  CUSTOM"),
+    ("CLOCK", "CLOCK   LONG"), ("", "CLOCK NORMAL"), ("", "CLOCK  SHORT"), ("", "CLOCK    OFF"),
+    ("MARK", "MAP MARK  ON"), ("", "MAP MARK OFF"),
+    ("WEATHER", "WEATHER  DRY"), ("", "WEATHER VARY"), ("", "WEATHER  WET"),
+    ("LIGHT", "LIGHT  CYCLE"), ("", "LIGHT    DAY"), ("", "LIGHT  NIGHT"),
+    ("SOUND", "SOUND     ON"), ("", "SOUND    OFF"),
+    ("PRESS", "PRESS FIRE"), ("BLANK", ""),
+    ("OVER", "SHIFT OVER"), ("DELIV", "DELIVERED 00"), ("LOST", "LOST      00"),
+    ("PAY", "PAY     0000"), ("TOTAL", "TOTAL   0000"),
+    ("RANK", "RANK TRAINEE"), ("", "RANK  DRIVER"), ("", "RANK  SENIOR"), ("", "RANK PARTNER"),
 ]
 NAME = "DOT & DASH"
 AMP = "010 101 010 101 011"
@@ -469,7 +478,9 @@ def front(build_dir):
             out.append(("%-8s" % (label if i == 0 else "")) + ".byte " +
                        ",".join("$%02X" % (int(r, 2) << shift) for r in rows) + "  ; " + ch)
     out.append("FDIG0   = %d" % (ORDER.index("0") * 5))
-    for i, m in enumerate(FRONT):
+    for i, (name, m) in enumerate(FRONT):
+        if name:
+            out.append("S_%s = %d" % (name, i))
         assert len(m) <= 12, m
         m = m if len(m) == 12 else m.center(12)
         out.append("FStr%-2d  .byte %s  ; %s" % (i, ",".join(str(ORDER.index(c) * 5) for c in m), m))
@@ -501,11 +512,13 @@ def main(build_dir):
     open(os.path.join(build_dir, "town.inc"), "w").write("\n".join(out) + "\n")
 
     out = ["; Made by tools/make_town.py. Do not edit.",
-           "; A district's colours for each step, by night and by day."]
+           "; A district's colours for each step: Col, the part of the shift (0",
+           "; morning, 1 day, 2 dusk, 3 night), the district. Two to a page."]
     for d, (_, bands) in enumerate(DISTRICTS):
-        night, day = colour_tables(bands)
-        out.append("        align 256")
-        out += table("ColN%d" % d, night) + table("ColD%d" % d, day)
+        for t, cols in enumerate(colour_tables(bands)):
+            if t % 2 == 0:
+                out.append("        align 256")
+            out += table("Col%d%d" % (t, d), cols)
     out.append("        align 256")
     out.append("; Which row of the room each step shows.")
     out += table("RowOf", [min(max((95 - y) // STEPS - 2, 0), ROWS - 1) for y in range(96)])
@@ -525,8 +538,11 @@ def main(build_dir):
     out += table("AddrRow", [a[1] // ACROSS for a in addr])
     out += table("AddrX", [a[2] for a in addr])
     out += table("AddrY", [a[3] for a in addr])
-    out += ["ColNLo  .byte <ColN0,<ColN1,<ColN2,<ColN3", "ColNHi  .byte >ColN0,>ColN1,>ColN2,>ColN3",
-            "ColDLo  .byte <ColD0,<ColD1,<ColD2,<ColD3", "ColDHi  .byte >ColD0,>ColD1,>ColD2,>ColD3"]
+    names = ["Col%d%d" % (t, d) for t in range(4) for d in range(4)]
+    out += ["; The colours' places: four times the part of the shift, plus the district.",
+            "ColLo   .byte " + ",".join("<" + n for n in names),
+            "ColHi   .byte " + ",".join(">" + n for n in names),
+            "SkyCol  .byte " + ",".join("$%02X" % road for _, road in TIMES)]
     out.append("STARTX  = %d" % START[0])
     out.append("STARTY  = %d" % START[1])
     # How many rooms the shortest drive is from every room to every other.
@@ -560,17 +576,17 @@ def main(build_dir):
                    ",".join("$%02X" % (int(r, 2) << 5) for r in rows) + "  ; " + ch)
     out.append("DIGIT0  = %d" % (ORDER.index("0") * 5))
     front(build_dir)
-    out.append("; Messages: 12 letters each, as places in Glyph.")
+    msgs = ["; Messages: 12 letters each, as places in Glyph."]
     for i, m in enumerate(MESSAGES):
         assert len(m) <= 12, m
         m = m if len(m) == 12 else m.center(12)
-        out.append("Msg%d    .byte %s  ; %s" % (i, ",".join(str(ORDER.index(c) * 5) for c in m), m))
+        msgs.append("Msg%d    .byte %s  ; %s" % (i, ",".join(str(ORDER.index(c) * 5) for c in m), m))
     names = ["; Made by tools/make_town.py. Do not edit.",
              "; The addresses' names, 8 letters each, as places in Glyph."]
     for k, a in enumerate(addr):
         names.append(("Names   " if k == 0 else "        ") + ".byte " +
                      ",".join(str(ORDER.index(c) * 5) for c in a[0].ljust(8)) + "  ; " + a[0])
-    open(os.path.join(build_dir, "names.inc"), "w").write("\n".join(names) + "\n")
+    open(os.path.join(build_dir, "names.inc"), "w").write("\n".join(names + msgs) + "\n")
     out.append("MsgLo   .byte " + ",".join("<Msg%d" % i for i in range(len(MESSAGES))))
     out.append("MsgHi   .byte " + ",".join(">Msg%d" % i for i in range(len(MESSAGES))))
     open(os.path.join(build_dir, "text.inc"), "w").write("\n".join(out) + "\n")

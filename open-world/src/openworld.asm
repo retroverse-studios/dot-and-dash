@@ -20,7 +20,7 @@
         ifconst TESTSHIFT
 SHIFT   = 400           ; a test build: a shift of seven seconds
         else
-SHIFT   = 28800         ; a shift is eight minutes
+SHIFT   = $7000         ; a shift is eight minutes, in four parts of $1C00 frames
         endif
 YTOP    = 87            ; the first step drawn
 YBOT    = 8             ; and the last: 80 steps of two TV lines
@@ -41,6 +41,16 @@ mapW    = RW+72         ; the map: 6 rows of 6 playfield bytes, a block lit
 mapR    = RR+72         ; for each room found
 msgW    = RW+108        ; the text line's 12 letters, as places in Glyph
 msgR    = RR+108
+; Eight things kept in the extra memory's last bytes, to leave the console's
+; own memory for the stack. They are read at these addresses and written
+; 128 lower, so none of them can be changed with inc or dec.
+shift   = RR+120        ; frames left of the shift, two bytes
+delD    = RR+122        ; parcels delivered this shift, two decimal digits
+lostD   = RR+123        ; and lost
+done    = RR+124        ; deliveries made
+jobD    = RR+125        ; rooms from where the leg began to its address
+pay     = RR+126        ; the last delivery's pay, two decimal digits
+src     = RR+127        ; the room the parcel was collected in
 
         seg.u vars
         org $80
@@ -53,16 +63,13 @@ blk     ds 1            ; the stick position that last hit something
 rx      ds 1            ; the room's column, 0-9
 ry      ds 1            ; and row, 0-5 from the top
 dist    ds 1            ; its district, 0-3
-found   ds 1            ; rooms found, as two decimal digits
+todNow  ds 1            ; the colours to draw with: a part of the shift, 0-3
 job     ds 1            ; 0 going to collect, 1 carrying the parcel
 tgt     ds 1            ; which address, 0-39
-jobD    ds 1            ; rooms from where the leg began to its address
 time    ds 1            ; what is left of the clock, 20 down to 0
 tick    ds 1
 unitLen ds 1            ; frames to one step of the clock
 cash    ds 2            ; four decimal digits
-pay     ds 1            ; the last delivery's pay, two decimal digits
-done    ds 1            ; deliveries made
 rng     ds 1
 tb0     ds 1            ; the clock's bar, as playfield
 tb1     ds 1
@@ -70,9 +77,9 @@ tb2     ds 1
 hudCol  ds 1
 mapUp   ds 1            ; the map was up last frame
 pend    ds 1            ; a new address is to be chosen: 1 to deliver to, 2 or 3 to collect from
-src     ds 1            ; the room the parcel was collected in
 lrow    ds 1            ; the map's roads are worked out a row a frame; $FF to start again
 lcol    ds 1
+sayQ    = lcol          ; while driving: a message to show after the picture
 blV     ds 1            ; the map has the van's room's block turned over
 blT     ds 1            ; and this address's room's block; $FF for none
 msgId   ds 1            ; which message the line shows
@@ -84,8 +91,13 @@ sndT    ds 1
 sndC    ds 1
 sndF    ds 1
 frame   ds 1
-pedX    ds 3            ; three people: missile 0, missile 1 and the ball
-pedY    ds 3
+wX      ds 4            ; four people on the pavements. The two missiles show
+wY      ds 4            ; two of them one frame and the other two the next
+ballX   ds 1            ; the person crossing, or the address: the ball
+ballY   ds 1
+mp0     ds 2            ; where the picture looks up each missile's steps
+mp1     ds 2
+mpB     ds 2            ; and the ball's
 pedDir  ds 1
 bgCol   ds 1
 dX      ds 1            ; what the picture draws
@@ -102,28 +114,35 @@ carP    ds 2
 ptr     ds 2
 txt     ds 30           ; the text line: six bytes across, five rows
 txtCol  ds 1            ; the next byte across to make; 6 when the line is ready
-txtRow  ds 1
-txtLine ds 1
-txtTmp  ds 1
-delD    ds 1            ; parcels delivered this shift, two decimal digits
-lostD   ds 1            ; and lost
-shift   ds 2            ; frames left of the shift
+txtRow  = tPF0          ; the text line borrows these while it is drawn
+txtLine = tPF1
+txtTmp  = tPF2
+tod     ds 1            ; the part of the shift shown: 0 morning, 1 day, 2 dusk, 3 night
+todOld  ds 1            ; the part before, while one fades to the next
+blend   ds 1            ; frames of the fade left
+wet     ds 1            ; 1 it is raining
+slide   ds 1            ; dots the van will still slide on a wet road
+lastJoy ds 1            ; the way the stick last pointed
+alley   ds 1            ; bit 0, 1: that pavement's person is coming out of a lane
 leave   ds 1            ; 1 this is the last job, 2 the shift is over, 3 Reset
 keep                    ; from here on a new shift leaves memory alone
 opt                     ; the options, in the order of their screen
 optGame ds 1            ; 0 easy, 1 normal, 2 hard, 3 custom
 optClock ds 1           ; 0 long, 1 normal, 2 short, 3 off
 optMark ds 1            ; 0 the map marks the address's room, 1 it does not
-optLight ds 1           ; 0 night, 1 day; the Colour/B&W switch turns it over
+optWx   ds 1            ; 0 dry, 1 changing, 2 wet
+optLight ds 1           ; 0 the four parts of the shift, 1 day, 2 night
 optSound ds 1           ; 0 on, 1 off
 total   ds 2            ; pay over every shift since switching on, four digits
-        if . > $FA
+        if . > $F9              ; the deepest calls use seven bytes of stack
         echo "Too many variables: the stack needs room"
         err
         endif
 
 ; Every bank carries the same few instructions at the same address. Touching
 ; $FFF4 to $FFFB brings in bank 0 to 7, and the new bank's copy carries on.
+FarWalk   = $FF9C
+ToMap     = $FFA6
 ColdBoot  = $FFAC
 ToTitle   = $FFB2
 ToEnd     = $FFB8
@@ -135,8 +154,14 @@ Boot      = $FFDC
 CopyRoom  = $FFE2
 
         mac STUB
-        org {1}*$1000+$FAC
-        rorg $FFAC
+        org {1}*$1000+$F9C
+        rorg $FF9C
+        bit $FFF9               ; FarWalk: bank 5 moves the people on the
+        jsr Walkers             ; pavements, and comes back
+        bit $FFF5
+        rts
+        bit $FFF4               ; ToMap: bank 0 draws the map too
+        jmp MapDraw
         bit $FFF9               ; ColdBoot: bank 5 has the title, the options
         jmp Cold                ; and the end of the shift
         bit $FFF9               ; ToTitle
@@ -212,11 +237,11 @@ KCompute:
         sta WSYNC               ; the step's second line starts
         ldx #ENABL              ; each php below writes "is this its step?"
         txs                     ; to the ball, then missile 1, then missile 0
-        cpy pedY+2
+        lda (mpB),y
         php
-        cpy pedY+1
-        php
-        cpy pedY
+        lda (mp1),y             ; a table has a nought at each step a
+        php                     ; missile shows on
+        lda (mp0),y
         php
         dec carCnt
         lda carCnt
@@ -272,617 +297,23 @@ VanDn:  .byte $3C,$7E,$42,$7E,$7E,$7E,$7E,$7E,$7E,$7E
 VanRt:  .byte 0,0,$F8,$F4,$F4,$F4,$F8,0,0,0
 VanLt:  .byte 0,0,$7C,$BC,$BC,$BC,$7C,0,0,0
 CarGfx: .byte $78,$B4,$B4,$78
-        STUB 0
-
-; ===================================================================== bank 1
-        BANK 1
-        include "lists.inc"
-
-Start:
-        sei
-        cld
-        ldx #$FF
-        txs
-        lda #2                  ; getting ready takes a while, so it is given
-        sta WSYNC               ; a dark frame of its own
-        sta VBLANK
-        sta VSYNC
-        sta WSYNC
-        sta WSYNC
-        sta WSYNC
-        lda #0
-        sta VSYNC
-        lda #19
-        sta T1024T
-        lda #0
-        ldx #keep-1-$80         ; the options and the total are kept
-.clr    sta $80,x
-        dex
-        bpl .clr
-        lda #<SHIFT
-        sta shift
-        lda #>SHIFT
-        sta shift+1
-        ldx #35                 ; no room found yet
-.cm     sta mapW,x
-        dex
-        bpl .cm
-        ifconst TESTFULL
-        ldx #35                 ; a test build: every room found
-.cf     lda #$70
-        sta mapW-2,x
-        sta mapW-5,x
-        lda #$EE
-        sta mapW-1,x
-        sta mapW-4,x
-        lda #$77
-        sta mapW,x
-        sta mapW-3,x
-        txa
-        sec
-        sbc #6
-        tax
-        bpl .cf
-        lda #0
-        endif
-        lda #STARTX
-        sta rx
-        lda #STARTY
-        sta ry
-        lda #STARTY*10+STARTX
-        sta room
-        lda #$FF                ; so the first room names its district
-        sta dist
-        lda #76
-        sta vanX
-        lda #43
-        sta vanY
-        lda #3
-        sta vanF
-        lda #$A7
-        sta rng
-        lda #$FF
-        sta blT
-        jsr NewRoom
-        jsr Commit
-        jsr PickGet
-        jsr SayJob
-        lda #$FF                ; the district's name comes first
-        sta dist
-        jsr NewRoom
-.sw     lda INTIM               ; the rest of the dark frame
-        bne .sw
-        ldx #SGAP
-.sg     sta WSYNC
-        dex
-        bne .sg
-
-Frame:
-        sta WSYNC               ; so every frame starts at the start of a line
-        lda #2
-        sta VBLANK
-        sta VSYNC
-        sta WSYNC
-        sta WSYNC
-        sta WSYNC
-        lda #0
-        sta VSYNC
-        lda #41
-        sta TIM64T
-
-        inc frame
-        lda SWCHB
-        lsr
-        bcs .noreset
-        ldx #3                  ; Reset: back to the title
-        stx leave
-.noreset
-        lsr
-        bcs .nosel
-        ldx leave               ; Select: knock off early
-        cpx #2
-        bcs .nosel
-        ldx #2
-        stx leave
-.nosel
-        lda shift               ; the shift runs down
-        ora shift+1
-        beq .shx
-        lda shift
-        bne .shl
-        dec shift+1
-.shl    dec shift
-        lda shift
-        ora shift+1
-        bne .shx
-        lda job                 ; time: a parcel aboard is still delivered
-        bne .last
-        lda #2
-        sta leave
-        bne .shx
-.last   lda #1
-        sta leave
-        ldx #10                 ; LAST JOB
-        jsr Say
-        lda #120
-        sta msgT
-.shx
-        lda msgT                ; a message goes back to the count
-        beq .nomsg
-        dec msgT
-        bne .nomsg
-        jsr SayJob
-.nomsg
-        lda INPT4               ; fire held: the map, and the cash so far
-        bmi .play
-        lda mapUp
-        bne .mapgo
-        inc mapUp
-        lda #$FF                ; the roads are drawn afresh
-        sta lrow
-        ldx #0
-        stx msgT
-        jsr Say
-.mapgo  jsr Clock               ; the clock does not stop for the map
-        jmp MapFrame
-.play   lda mapUp
-        beq .play2
-        lda #0
-        sta mapUp
-        sta msgT
-        jsr Unblink
-        ldx room                ; the map used the room's memory: fetch
-        lda RoomLo,x            ; the room again
-        sta ptr
-        lda RoomHi,x
-        sta ptr+1
-        ldy #59
-        jsr CopyRoom
-        lda #1                  ; the job's line comes back next frame:
-        sta msgT                ; there is no time left in this one
-.play2  jsr Clock
-
-; Did the last picture show the van touching something?
-        bit CXP0FB
-        bpl .nowall
-        jmp .wall
-.nowall bvs .ball
-        bit CXM0P
-        bvs .ped
-        bit CXM1P
-        bmi .ped
-        bit CXPPMM
-        bmi .carhit
-        jmp .clean
-.carhit
-        lda #60                 ; the car backs off and waits
-        sta carWait
-        lda #20                 ; and the van sits still a moment
-        sta stun
-        lda #15
-        sta sndT
-        lda room
-        and #3
-        tax
-        lda carX
-        clc
-        adc CarBack,x
-        jsr WrapX
-        sta carX
-        lda #8
-        sta sndC
-        lda #20
-        sta sndF
-        jsr Restore
-        jmp .moved
-.ball
-        INROOM
-        bne .ped
-        jsr JobDone
-        jmp .clean
-.ped    lda stun                ; the van gives way: it cannot move while
-        bne .still              ; it touches a person
-        lda #10
-        sta sndT
-        lda #4
-        sta sndC
-        lda #20
-        sta sndF
-.still  lda #6
-        sta stun
-        jsr Restore
-        jmp .moved
-.wall   jsr Restore
-        lda SWCHA
-        and #$F0
-        sta blk                 ; ignore the stick until it moves
-        jmp .moved
-
-.clean  jsr Commit
-        lda stun
-        beq .drive
-        dec stun
-        jmp .moved
-.drive  lda SWCHA
-        and #$F0
-        cmp blk
-        bne .steer
-        jmp .moved
-.steer  ldx #0
-        stx blk
-        asl
-        bcc .right
-        asl
-        bcc .left
-        asl
-        bcc .down
-        asl
-        bcc .up
-        jmp .moved
-
-.up     lda #0
-        sta vanF
-        inc vanY
-        lda vanY
-        cmp #YTOP+2-VANH
-        bne .mv
-        lda ry
-        beq .limU
-        dec ry
-        lda room
-        sec
-        sbc #10
-        sta room
-        lda #YBOT
-        sta vanY
-        jmp .entered
-.limU   dec vanY
-        jmp .limit
-.down   lda #1
-        sta vanF
-        dec vanY
-        lda vanY
-        cmp #YBOT-1
-        bne .mv
-        lda ry
-        cmp #5
-        beq .limD
-        inc ry
-        lda room
-        clc
-        adc #10
-        sta room
-        lda #YTOP+1-VANH
-        sta vanY
-        jmp .entered
-.limD   inc vanY
-        jmp .limit
-.mv     jmp .moved
-.left   lda #2
-        sta vanF
-        dec vanX
-        lda vanX
-        cmp #1
-        bne .mv
-        lda rx
-        beq .limL
-        dec rx
-        dec room
-        lda #150
-        sta vanX
-        jmp .entered
-.limL   inc vanX
-        jmp .limit
-.right  lda #3
-        sta vanF
-        inc vanX
-        lda vanX
-        cmp #151
-        bne .mv
-        lda rx
-        cmp #9
-        beq .limR
-        inc rx
-        inc room
-        lda #2
-        sta vanX
-        jmp .entered
-.limR   dec vanX
-.limit  lda #120                ; the edge of town: the road goes on, the
-        sta msgT                ; van does not
-        lda msgId
-        cmp #1
-        beq .moved
-        ldx #1
-        jsr Say
-        jmp .moved
-.entered
-        jsr NewRoom
-        jsr Commit
-
-.moved  bit CXP1FB              ; the car waits for the person crossing
-        bvc .nowait
-        lda carWait
-        bne .nowait
-        lda #8
-        sta carWait
-.nowait
-; People. Two walk the pavements of the main road, one each way, and the
-; third crosses it and comes back.
-        lda frame
-        and #3
-        bne .pdone
-        inc pedX
-        lda pedX
-        cmp #160
-        bcc .p1
-        lda #0
-        sta pedX
-.p1     dec pedX+1
-        lda pedX+1
-        cmp #$FF
-        bne .p2
-        lda #159
-        sta pedX+1
-.p2
-        INROOM
-        beq .pdone
-        lda frame
-        and #7
-        bne .pdone
-        lda pedY+2
-        clc
-        adc pedDir
-        sta pedY+2
-        cmp #54
-        beq .turn
-        cmp #40
-        bne .pdone
-.turn   lda pedDir
-        eor #$FE                ; 1 becomes -1 and back
-        sta pedDir
-.pdone
-; The address: in its room the ball stands there and blinks, and a soft
-; ping says this is the room.
-        lda pend
-        bne .noaddr
-        INROOM
-        bne .noaddr
-        ifconst TESTJOB
-        lda #110
-        else
-        lda AddrX,x
-        endif
-        sta pedX+2
-        lda frame
-        and #8
-        beq .hide
-        ifconst TESTJOB
-        lda #46
-        else
-        lda AddrY,x
-        endif
-        .byte $2C
-.hide   lda #$FF
-        sta pedY+2
-        lda frame
-        and #$3C
-        bne .noaddr
-        lda #5
-        .byte $2C
-.noaddr lda #0
-        ldy optSound
-        beq .snd1
-        lda #0
-.snd1   sta AUDV1
-        lda #4
-        sta AUDC1
-        lda #7
-        sta AUDF1
-
-; The clock's bar: it shrinks to the middle.
-        lda time
-        cmp #8
-        bcc .t2
-        lda #8
-.t2     tay
-        lda HiBits,y
-        sta tb2
-        lda time
-        sec
-        sbc #8
-        bcs .t1a
-        lda #0
-.t1a    cmp #8
-        bcc .t1
-        lda #8
-.t1     tay
-        lda LoBits,y
-        sta tb1
-        lda time
-        sec
-        sbc #16
-        bcs .t0
-        lda #0
-.t0     tay
-        lda HiBits,y
-        sta tb0
-        ldy job
-        lda JobCol,y
-        ldy time
-        cpy #5
-        bcs .hc
-        lda #$44                ; red when time is short
-.hc     sta hudCol
-
-        lda carWait
-        beq .go
-        dec carWait
-        jmp .cardone
-.go     lda room
-        and #3
-        tax
-        lda carX
-        clc
-        adc CarDX,x
-        jsr WrapX
-        sta carX
-.cardone
-
-; This district's colours, by night or by day.
-        ldx dist
-        lda SWCHB
-        and #8
-        ldy optLight
-        beq .lt
-        eor #8
-.lt     cmp #0
-        beq .day
-        lda ColNLo,x
-        sta colp
-        lda ColNHi,x
-        sta colp+1
-        lda #0
-        beq .sky
-.day    lda ColDLo,x
-        sta colp
-        lda ColDHi,x
-        sta colp+1
-        lda #$04
-.sky    sta bgCol
-
-; The van's picture for its facing, placed so that step Y reads the right row.
-        ldy vanF
-        sec
-        lda VanLo,y
-        sbc vanY
-        sta vanP
-        lda VanHi,y
-        sbc #0
-        sta vanP+1
-        lda VanSize,y
-        ora #$10                ; missiles 2 dots wide
-        sta NUSIZ0
-        sec
-        lda #YTOP+1
-        sbc vanY
-        sta vanCnt
-        lda vanX
-        clc
-        adc VanOff,y
-        sta dX
-
-        lda room
-        and #3
-        tax
-        sec
-        lda #<CarGfx
-        sbc CarY,x
-        sta carP
-        lda #>CarGfx
-        sbc #0
-        sta carP+1
-        sec
-        lda #YTOP+1
-        sbc CarY,x
-        sta carCnt
-        lda CarCol,x
-        sta COLUP1
-        lda #$15                ; double width, and a missile 2 dots wide
-        sta NUSIZ1
-        lda carX
-        sec
-        sbc #1                  ; a double-width picture starts a dot late
-        sta dCarX
-
-        lda #$1E                ; a yellow van
-        sta COLUP0
-        lda #$31                ; mirror the playfield; a ball 8 dots wide
-        sta CTRLPF
-
-        lda sndT
-        beq .quiet
-        dec sndT
-.quiet  ldy optSound
-        beq .snd0
-        lda #0
-.snd0   sta AUDV0
-        lda sndC
-        sta AUDC0
-        lda sndF
-        sta AUDF0
-
-        lda dX
-        ldx #0
-        jsr PosObj
-        lda dCarX
-        ldx #1
-        jsr PosObj
-        lda pedX
-        ldx #2
-        jsr PosObj
-        lda pedX+1
-        ldx #3
-        jsr PosObj
-        lda pedX+2
-        ldx #4
-        jsr PosObj
-        sta WSYNC
-        sta HMOVE
-        sta CXCLR
-
-.wait   lda INTIM
-        bne .wait
-        sta WSYNC
-        lda #0
-        sta VBLANK
-        sta COLUBK
-        lda hudCol              ; the clock, three TV lines deep
-        sta COLUPF
-        lda tb0
-        sta PF0
-        lda tb1
-        sta PF1
-        lda tb2
-        sta PF2
-        sta WSYNC
-        sta WSYNC
-        sta WSYNC
-        lda #0
-        sta PF0
-        sta PF1
-        sta PF2
-        ldx #TOPGAP-3
-.tg     sta WSYNC
-        dex
-        bne .tg
-        lda bgCol
-        sta COLUBK
-        jmp ToKernel
-SGAP    = 16                    ; set by measuring
-TOPGAP  = 20                    ; set by measuring
-
-Overscan:
-.owait  lda INTIM
-        bne .owait
-        lda leave
-        cmp #2
-        bcs .out
-        jmp Frame
-.out    bne .outT
-        jmp ToEnd
-.outT   jmp ToTitle
+; The steps a missile shows on, looked up by the picture. For a person the
+; pointer is set so that the two noughts fall on the person's two steps. For
+; rain the noughts come round every eight steps, and the pointer creeps.
+        align 256
+PeopleT:
+        ds 96,1
+        .byte 0,0
+        ds 96,1
+        align 256
+RainT:
+        repeat 14
+        .byte 0,0,1,1,1,1,1,1
+        repend
 
 ; -------------------------------------------------------------------- the map
-; A block for each room found, 10 across and 6 down. The left half of the
-; screen takes player 0's colour and the right half player 1's, so the four
-; districts show in their own colours. The van's room blinks.
-MapFrame:
-        lda #0
-        sta AUDV0
-        sta AUDV1
-        sta CXCLR
-        jsr Blink
+; Bank 1 works out the blocks and the roads; this draws them.
+MapDraw:
 .mwait  lda INTIM
         bne .mwait
         sta WSYNC
@@ -1011,7 +442,7 @@ MapFrame:
 .mb     sta WSYNC
         dex
         bne .mb
-        jmp AfterTown
+        jmp ToLogic
 MAPTOP  = 34                    ; set by measuring
 MAPBOT  = 52
 
@@ -1036,6 +467,734 @@ MapEdge:
         sta WSYNC
         sta WSYNC
         rts
+
+DistCol: .byte $5A,$9A,$2A,$CA    ; the districts on the map
+        STUB 0
+
+; ===================================================================== bank 1
+        BANK 1
+; The two routines whose loops must each stay inside one page of memory
+; come first, where they need no padding.
+        subroutine
+TEXTX   = 58                    ; the line's left edge
+        if <. > 130             ; keep the loop below inside one page. The
+        align 256               ; padding goes here, before the routine,
+        endif                   ; where nothing runs into it
+AfterTown:
+        sta WSYNC
+        lda #0
+        sta COLUBK
+        lda #TEXTX
+        ldx #0
+        jsr PosObj
+        lda #TEXTX+8
+        ldx #1
+        jsr PosObj
+        sta WSYNC
+        sta HMOVE
+        lda #3                  ; three close copies
+        sta NUSIZ0
+        sta NUSIZ1
+        lda #1                  ; each player waits for the other's byte
+        sta VDELP0
+        sta VDELP1
+        ldx #$0E
+        lda txtCol              ; dark while a new line is being made
+        cmp #6
+        bcs .lit
+        ldx #0
+.lit    stx COLUP0
+        stx COLUP1
+        lda #4
+        sta txtRow
+        lda #9                  ; five rows of two TV lines
+        sta txtLine
+.tl     sta WSYNC
+        ldy txtRow
+        lda txt,y
+        sta GRP0
+        lda txt+5,y
+        sta GRP1
+        lda txt+10,y
+        sta GRP0
+        lda txt+25,y
+        sta txtTmp
+        ldx txt+20,y
+        lda txt+15,y
+        ldy txtTmp
+        sta GRP1
+        stx GRP0
+        sty GRP1
+        sta GRP0
+        dec txtLine
+        bmi .tdone
+        lda txtLine
+        lsr
+        sta txtRow
+        bpl .tl
+.tdone
+        if >.tl != >.
+        echo "The text line crosses a page"
+        err
+        endif
+        sta WSYNC
+        lda #2
+        sta VBLANK
+        lda #0
+        sta GRP0
+        sta GRP1
+        sta GRP0
+        sta VDELP0
+        sta VDELP1
+        lda #TOVER
+        sta TIM64T
+        jmp Late                ; and back to LateDone: a jump, to spare the stack
+LateDone:
+        jsr NextJob
+        jsr Compose
+        jmp Overscan
+TOVER   = 33                    ; set by measuring
+
+; Put object X with its left edge at screen dot A.
+        if <. > 224             ; keep the loop inside one page
+        align 256
+        endif
+PosObj: clc
+        adc PosFix,x
+        cmp #160
+        bcc .in
+        sbc #160
+.in     sec
+        sta WSYNC
+.div    sbc #15
+        bcs .div
+        eor #7
+        asl
+        asl
+        asl
+        asl
+        sta HMP0,x
+        sta RESP0,x
+        rts
+        if >.div != >.
+        echo "The positioning loop crosses a page"
+        err
+        endif
+
+        subroutine
+        include "lists.inc"
+
+Start:
+        sei
+        cld
+        ldx #$FF
+        txs
+        lda #2                  ; getting ready takes a while, so it is given
+        sta WSYNC               ; a dark frame of its own
+        sta VBLANK
+        sta VSYNC
+        sta WSYNC
+        sta WSYNC
+        sta WSYNC
+        lda #0
+        sta VSYNC
+        lda #19
+        sta T1024T
+        lda #0
+        ldx #keep-1-$80         ; the options and the total are kept
+.clr    sta $80,x
+        dex
+        bpl .clr
+        lda #<SHIFT
+        sta shift-128
+        lda #>SHIFT
+        sta shift+1-128
+        lda #0
+        sta delD-128
+        sta lostD-128
+        sta done-128
+        lda #$FF                ; no part of the day shown yet
+        sta tod
+        jsr TimeOfDay
+        sta todNow
+        lda optWx               ; WET: raining from the start
+        lsr
+        sta wet
+        ldx #35                 ; no room found yet
+.cm     sta mapW,x
+        dex
+        bpl .cm
+        ifconst TESTFULL
+        ldx #35                 ; a test build: every room found
+.cf     lda #$70
+        sta mapW-2,x
+        sta mapW-5,x
+        lda #$EE
+        sta mapW-1,x
+        sta mapW-4,x
+        lda #$77
+        sta mapW,x
+        sta mapW-3,x
+        txa
+        sec
+        sbc #6
+        tax
+        bpl .cf
+        lda #0
+        endif
+        lda #STARTX
+        sta rx
+        lda #STARTY
+        sta ry
+        lda #STARTY*10+STARTX
+        sta room
+        lda #$FF                ; so the first room names its district
+        sta dist
+        lda #76
+        sta vanX
+        lda #43
+        sta vanY
+        lda #3
+        sta vanF
+        lda #$A7
+        sta rng
+        lda #$FF
+        sta blT
+        jsr NewRoom
+        jsr Commit
+        jsr PickGet
+        jsr SayJob
+        lda #$FF                ; the district's name comes first
+        sta dist
+        jsr NewRoom
+.sw     lda INTIM               ; the rest of the dark frame
+        bne .sw
+        ldx #SGAP
+.sg     sta WSYNC
+        dex
+        bne .sg
+
+Frame:
+        sta WSYNC               ; so every frame starts at the start of a line
+        lda #2
+        sta VBLANK
+        sta VSYNC
+        sta WSYNC
+        sta WSYNC
+        sta WSYNC
+        lda #0
+        sta VSYNC
+        lda #41
+        sta TIM64T
+
+        inc frame
+        lda SWCHB
+        lsr
+        bcs .noreset
+        ldx #3                  ; Reset: back to the title
+        stx leave
+.noreset
+        lsr
+        bcs .nosel
+        ldx leave               ; Select: knock off early
+        cpx #2
+        bcs .nosel
+        ldx #2
+        stx leave
+.nosel
+        lda INPT4               ; fire held: the map, and the cash so far
+        bmi .play
+        lda mapUp
+        bne .mapgo
+        inc mapUp
+        lda #$FF                ; the roads are drawn afresh
+        sta lrow
+        ldx #0
+        stx msgT
+        jsr Say
+.mapgo  jmp MapFrame
+.play   lda mapUp
+        beq .play2
+        lda #0
+        sta mapUp
+        sta msgT
+        jsr Unblink
+        ldx room                ; the map used the room's memory: fetch
+        lda RoomLo,x            ; the room again
+        sta ptr
+        lda RoomHi,x
+        sta ptr+1
+        ldy #59
+        jsr CopyRoom
+        lda #0
+        sta sayQ
+        lda #1                  ; the job's line comes back next frame:
+        sta msgT                ; there is no time left in this one
+        sta CXCLR
+        jmp .pdone              ; nor for driving or the people
+.play2
+
+; Did the last picture show the van touching something?
+        bit CXP0FB
+        bpl .nowall
+        jmp .wall
+.nowall bvs .ball
+        lda wet                 ; in the rain the missiles are raindrops
+        bne .nomis
+        bit CXM0P
+        bvs .ped
+        bit CXM1P
+        bmi .ped
+.nomis  bit CXPPMM
+        bmi .carhit
+        jmp .clean
+.carhit
+        lda #60                 ; the car backs off and waits
+        sta carWait
+        lda #20                 ; and the van sits still a moment
+        sta stun
+        lda #15
+        sta sndT
+        lda room
+        and #3
+        tax
+        lda carX
+        clc
+        adc CarBack,x
+        jsr WrapX
+        sta carX
+        lda #8
+        sta sndC
+        lda #20
+        sta sndF
+        jsr Restore
+        jmp .moved
+.ball
+        INROOM
+        bne .ped
+        jsr JobDone
+        jmp .clean
+.ped    lda stun                ; the van gives way: it cannot move while
+        bne .still              ; it touches a person
+        lda #10
+        sta sndT
+        lda #4
+        sta sndC
+        lda #20
+        sta sndF
+.still  lda #6
+        sta stun
+        jsr Restore
+        jmp .moved
+.wall   jsr Restore
+        lda SWCHA
+        and #$F0
+        sta blk                 ; ignore the stick until it moves
+        jmp .moved
+
+.clean  jsr Commit
+        lda stun
+        beq .drive
+        dec stun
+        jmp .moved
+.drive  lda SWCHA
+        and #$F0
+        ldx wet                 ; on a wet road the van slides on a little
+        beq .grip
+        cmp #$F0
+        bne .held
+        ldx slide
+        beq .grip
+        dec slide
+        lda lastJoy
+        bne .grip
+.held   sta lastJoy
+        ldx #5
+        stx slide
+.grip   cmp blk
+        bne .steer
+        jmp .moved
+.steer  ldx #0
+        stx blk
+        asl
+        bcc .right
+        asl
+        bcc .left
+        asl
+        bcc .down
+        asl
+        bcc .up
+        jmp .moved
+
+.up     lda #0
+        sta vanF
+        inc vanY
+        lda vanY
+        cmp #YTOP+2-VANH
+        bne .mv
+        lda ry
+        beq .limU
+        dec ry
+        lda room
+        sec
+        sbc #10
+        sta room
+        lda #YBOT
+        sta vanY
+        jmp .entered
+.limU   dec vanY
+        jmp .limit
+.down   lda #1
+        sta vanF
+        dec vanY
+        lda vanY
+        cmp #YBOT-1
+        bne .mv
+        lda ry
+        cmp #5
+        beq .limD
+        inc ry
+        lda room
+        clc
+        adc #10
+        sta room
+        lda #YTOP+1-VANH
+        sta vanY
+        jmp .entered
+.limD   inc vanY
+        jmp .limit
+.mv     jmp .moved
+.left   lda #2
+        sta vanF
+        dec vanX
+        lda vanX
+        cmp #1
+        bne .mv
+        lda rx
+        beq .limL
+        dec rx
+        dec room
+        lda #150
+        sta vanX
+        jmp .entered
+.limL   inc vanX
+        jmp .limit
+.right  lda #3
+        sta vanF
+        inc vanX
+        lda vanX
+        cmp #151
+        bne .mv
+        lda rx
+        cmp #9
+        beq .limR
+        inc rx
+        inc room
+        lda #2
+        sta vanX
+        jmp .entered
+.limR   dec vanX
+.limit  lda #120                ; the edge of town: the road goes on, the
+        sta msgT                ; van does not
+        lda msgId
+        cmp #1
+        beq .moved
+        ldx #1
+        jsr Say
+        jmp .moved
+.entered
+        jsr NewRoom
+        jsr Commit
+        jmp .pdone              ; a new room takes the frame's time: the people wait
+
+.moved  bit CXP1FB              ; the car waits for the person crossing
+        bvc .nowait
+        lda carWait
+        bne .nowait
+        lda #8
+        sta carWait
+.nowait
+; People. Two walk the pavements of the main road, one each way, and the
+; third crosses it and comes back.
+        lda frame               ; the pair of people, or drops, shown this frame
+        and #1
+        asl
+        tax
+        lda wet
+        beq .dryp
+        jsr Rnd                 ; rain: each time a pair of drops is shown it
+        and #$7F                ; has moved along
+        adc #16
+        sta wX,x
+        jsr Rnd
+        and #$7F
+        adc #16
+        sta wX+1,x
+        bne .p2
+.dryp   lda frame               ; one of the four people walks each frame
+        and #3
+        tax
+        jsr FarWalk
+.p2
+        INROOM
+        beq .pdone
+        lda frame
+        and #7
+        bne .pdone
+        lda ballY
+        clc
+        adc pedDir
+        sta ballY
+        cmp #54
+        beq .turn
+        cmp #40
+        bne .pdone
+.turn   lda pedDir
+        eor #$FE                ; 1 becomes -1 and back
+        sta pedDir
+.pdone
+; The address: in its room the ball stands there and blinks, and a soft
+; ping says this is the room.
+        lda pend
+        bne .noaddr
+        INROOM
+        bne .noaddr
+        ifconst TESTJOB
+        lda #110
+        else
+        lda AddrX,x
+        endif
+        sta ballX
+        lda frame
+        and #8
+        beq .hide
+        ifconst TESTJOB
+        lda #46
+        else
+        lda AddrY,x
+        endif
+        .byte $2C
+.hide   lda #$FF
+        sta ballY
+        lda frame
+        and #$3C
+        bne .noaddr
+        lda #5
+        .byte $2C
+.noaddr lda #0
+        ldx #4
+        ldy #7
+        cmp #0
+        bne .pset
+        ldy wet                 ; no ping: the rain's hiss, if it is raining
+        beq .pset
+        lda #2
+        ldx #8
+        ldy #$1F
+.pset   stx AUDC1
+        sty AUDF1
+        ldy optSound
+        beq .snd1
+        lda #0
+.snd1   sta AUDV1
+
+        lda carWait
+        beq .go
+        dec carWait
+        jmp .cardone
+.go     lda room
+        and #3
+        tax
+        lda carX
+        clc
+        adc CarDX,x
+        jsr WrapX
+        sta carX
+.cardone
+
+; This district's colours, by night or by day.
+        lda todNow              ; the part of the shift to show
+        tax
+        asl
+        asl
+        ora dist
+        tay
+        lda ColLo,y
+        sta colp
+        lda ColHi,y
+        sta colp+1
+        lda SkyCol,x
+.sky    sta bgCol
+
+; The van's picture for its facing, placed so that step Y reads the right row.
+        ldy vanF
+        sec
+        lda VanLo,y
+        sbc vanY
+        sta vanP
+        lda VanHi,y
+        sbc #0
+        sta vanP+1
+        lda VanSize,y
+        ora #$10                ; missiles 2 dots wide
+        sta NUSIZ0
+        sec
+        lda #YTOP+1
+        sbc vanY
+        sta vanCnt
+        lda vanX
+        clc
+        adc VanOff,y
+        sta dX
+
+        lda room
+        and #3
+        tax
+        sec
+        lda #<CarGfx
+        sbc CarY,x
+        sta carP
+        lda #>CarGfx
+        sbc #0
+        sta carP+1
+        sec
+        lda #YTOP+1
+        sbc CarY,x
+        sta carCnt
+        lda CarCol,x
+        sta COLUP1
+        lda #$15                ; double width, and a missile 2 dots wide
+        sta NUSIZ1
+        lda carX
+        sec
+        sbc #1                  ; a double-width picture starts a dot late
+        sta dCarX
+
+        lda #$1E                ; a yellow van
+        sta COLUP0
+        INROOM                  ; mirror the playfield. The ball is 8 dots
+        beq .wide               ; wide as an address and 2 as a person
+        lda #$11
+        .byte $2C
+.wide   lda #$31
+        sta CTRLPF
+
+        lda sndT
+        beq .quiet
+        dec sndT
+.quiet  ldy optSound
+        beq .snd0
+        lda #0
+.snd0   sta AUDV0
+        lda sndC
+        sta AUDC0
+        lda sndF
+        sta AUDF0
+
+        lda dX
+        ldx #0
+        jsr PosObj
+        lda dCarX
+        ldx #1
+        jsr PosObj
+        lda frame               ; this frame's pair on the missiles
+        and #1
+        asl
+        tay
+        lda wet
+        bne .rainp
+        lda #96
+        sec
+        sbc wY,y
+        sta mp0
+        lda #96
+        sec
+        sbc wY+1,y
+        sta mp1
+        lda #>PeopleT
+        bne .mph
+.rainp  lda frame
+        asl
+        adc frame
+        and #7
+        sta mp0
+        eor #4
+        sta mp1
+        lda #>RainT
+.mph    sta mp0+1
+        sta mp1+1
+        lda #96                 ; the person crossing, or the address, is
+        sec                     ; two steps tall like the rest
+        sbc ballY
+        sta mpB
+        lda #>PeopleT
+        sta mpB+1
+        lda wX,y
+        ldx #2
+        jsr PosObj
+        lda wX+1,y
+        ldx #3
+        jsr PosObj
+        lda ballX
+        ldx #4
+        jsr PosObj
+        sta WSYNC
+        sta HMOVE
+        sta CXCLR
+
+.wait   lda INTIM
+        bne .wait
+        sta WSYNC
+        lda #0
+        sta VBLANK
+        sta COLUBK
+        lda hudCol              ; the clock, three TV lines deep
+        sta COLUPF
+        lda tb0
+        sta PF0
+        lda tb1
+        sta PF1
+        lda tb2
+        sta PF2
+        sta WSYNC
+        sta WSYNC
+        sta WSYNC
+        lda #0
+        sta PF0
+        sta PF1
+        sta PF2
+        ldx #TOPGAP-3
+.tg     sta WSYNC
+        dex
+        bne .tg
+        lda bgCol
+        sta COLUBK
+        jmp ToKernel
+SGAP    = 16                    ; set by measuring
+TOPGAP  = 20                    ; set by measuring
+
+Overscan:
+.owait  lda INTIM
+        bne .owait
+        lda leave
+        cmp #2
+        bcs .out
+        jmp Frame
+.out    bne .outT
+        jmp ToEnd
+.outT   jmp ToTitle
+
+; -------------------------------------------------------------------- the map
+; A block for each room found, 10 across and 6 down. The left half of the
+; screen takes player 0's colour and the right half player 1's, so the four
+; districts show in their own colours. The van's room blinks.
+MapFrame:
+        lda #0
+        sta AUDV0
+        sta AUDV1
+        sta CXCLR
+        jsr Blink
+        jmp ToMap               ; bank 0 draws it
 
 ; Turn the van's room's block over on every other third of a second, and
 ; the address's room twice as fast, found or not: the firm knows where the
@@ -1210,7 +1369,7 @@ Clock:  ldy optClock
         clc
         lda lostD
         adc #1
-        sta lostD
+        sta lostD-128
         cld
         lda #3                  ; the next job is chosen after the picture
         sta pend
@@ -1225,7 +1384,7 @@ JobDone:
         lda #$A7
 .jd0    sta rng
         lda #$FF                ; the address is gone at once
-        sta pedY+2
+        sta ballY
         lda job
         bne .deliv
         lda #1
@@ -1233,12 +1392,14 @@ JobDone:
         lda #10
         bne .jsnd
 .deliv  jsr Pay
-        inc done
+        ldx done
+        inx
+        stx done-128
         sed
         clc
         lda delD
         adc #1
-        sta delD
+        sta delD-128
         cld
         ldx #6                  ; PAID, for two seconds, then the next job
         jsr Say
@@ -1260,10 +1421,9 @@ NextJob:
         beq .nj
         cmp #1
         bne .njg
-        jsr PickDrop            ; collected: say where it goes
-        lda #0
+        jsr PickDrop            ; collected: say where it goes, next frame
+        lda #1
         sta msgT
-        jsr SayJob
         jmp .njd
 .njg    lda leave               ; that was the last job
         beq .njp
@@ -1311,7 +1471,7 @@ Pay:    lda #0
         asl
         clc
         adc #2
-        sta pay
+        sta pay-128
         lda time
         lsr
         lsr
@@ -1323,14 +1483,14 @@ Pay:    lda #0
         sbc #10
         inx
         bne .p10
-.p1s    sta pay
+.p1s    sta pay-128
         txa
         asl
         asl
         asl
         asl
         ora pay
-        sta pay
+        sta pay-128
         sed
         clc
         adc cash+1
@@ -1342,7 +1502,7 @@ Pay:    lda #0
         rts
 
 ; Choose the next address. It is never in the van's room, and at first it
-; is near: within 2 rooms, then one more for every two deliveries. Sixteen
+; is near: within 2 rooms, then one more for every two deliveries. Eight
 ; throws of the dice at most; if none will do, the next address in the list.
 PickGet:
         lda #0
@@ -1351,8 +1511,8 @@ PickDrop:
         lda #1
 Pick:   sta job
         lda room
-        sta src
-        lda #16
+        sta src-128
+        lda #9                  ; eight throws
         sta tPF0
 .try    dec tPF0
         beq .list
@@ -1369,7 +1529,7 @@ Pick:   sta job
         tax
         jsr Dist
         beq .try
-        sta jobD
+        sta jobD-128
         lda done
         lsr
         clc
@@ -1384,7 +1544,7 @@ Pick:   sta job
         ldx #0
 .n40    jsr Dist
         beq .next
-        sta jobD
+        sta jobD-128
 .take   stx tgt
         lda jobD                ; the clock: longer for a longer trip
         cmp #9
@@ -1425,6 +1585,210 @@ Dist:   lda AddrCol,x
         adc tPF1
         rts
 
+; Work that can wait until the picture has been drawn, so the time before
+; the picture is left for driving and for fetching a new room: the shift's
+; time, the line's message, the clock, the weather and the time of day.
+Late:
+        lda mapUp               ; the map borrows this byte while it is up
+        bne .noq
+        ldx sayQ                ; a district's name is waiting to be shown
+        beq .noq
+        lda #0
+        sta sayQ
+        jsr Say
+        lda #150
+        sta msgT
+.noq
+        lda shift               ; the shift runs down
+        ora shift+1
+        beq .shx
+        ldx shift
+        bne .shl
+        ldy shift+1
+        dey
+        sty shift+1-128
+.shl    dex
+        stx shift-128
+        txa
+        ora shift+1
+        bne .shx
+        lda job                 ; time: a parcel aboard is still delivered
+        bne .last
+        lda #2
+        sta leave
+        bne .shx
+.last   lda #1
+        sta leave
+        ldx #10                 ; LAST JOB
+        jsr Say
+        lda #120
+        sta msgT
+.shx
+        lda msgT                ; a message goes back to the count
+        beq .nomsg
+        dec msgT
+        bne .nomsg
+        jsr SayJob
+.nomsg  jsr Clock
+        jsr Weather
+        jsr TimeOfDay
+        sta todNow
+; The clock's bar: it shrinks to the middle.
+        lda time
+        cmp #8
+        bcc .t2
+        lda #8
+.t2     tay
+        lda HiBits,y
+        sta tb2
+        lda time
+        sec
+        sbc #8
+        bcs .t1a
+        lda #0
+.t1a    cmp #8
+        bcc .t1
+        lda #8
+.t1     tay
+        lda LoBits,y
+        sta tb1
+        lda time
+        sec
+        sbc #16
+        bcs .t0
+        lda #0
+.t0     tay
+        lda HiBits,y
+        sta tb0
+        ldy job
+        lda JobCol,y
+        ldy time
+        cpy #5
+        bcs .hc
+        lda #$44                ; red when time is short
+.hc     sta hudCol
+
+        jmp LateDone
+
+        subroutine
+; The two people back on their pavements.
+Pavements:
+        lda #54                 ; the top pavement
+        sta wY
+        sta wY+2
+        lda #40                 ; the bottom pavement
+        sta wY+1
+        sta wY+3
+        lda #0
+        sta alley
+        rts
+
+; A random number.
+Rnd:    lda rng
+        lsr
+        bcc .rnd
+        eor #$B8
+.rnd    sta rng
+        rts
+
+; Which part of the shift to show: 0 morning, 1 day, 2 dusk, 3 night. The
+; LIGHT option can hold it at day or night, and the Colour/B&W switch turns
+; any of them to its opposite. A change fades in over a second, by showing
+; the old colours on fewer and fewer frames, and the line names it.
+TimeOfDay:
+        ldy optLight
+        lda LightT,y
+        bpl .tset
+        ifconst TESTCYCLE
+        lda shift               ; a test build: a part every second or so
+        else
+        lda shift+1
+        endif
+        ldy #0
+        cmp #$54
+        bcs .tpart
+        iny
+        cmp #$38
+        bcs .tpart
+        iny
+        cmp #$1C
+        bcs .tpart
+        iny
+.tpart  tya
+.tset   sta tPF0
+        lda SWCHB
+        and #8
+        bne .tsw
+        lda tPF0
+        eor #2
+        sta tPF0
+.tsw    lda tPF0
+        cmp tod
+        beq .tsame
+        ldx tod
+        sta tod
+        cpx #$FF                ; the shift's first frame: nothing to fade from
+        beq .tsame
+        stx todOld
+        lda #63
+        sta blend
+        ldx tod
+        beq .tsame              ; morning comes only by the switch: no words
+        txa
+        clc
+        adc #10                 ; MIDDAY, DUSK, NIGHT
+        tax
+        jsr Say
+        lda #120
+        sta msgT
+.tsame  lda blend
+        beq .tnew
+        dec blend
+        lsr
+        lsr
+        lsr
+        lsr
+        sta tPF0                ; 3 down to 0: how many frames in four are old
+        lda frame
+        and #3
+        cmp tPF0
+        bcs .tnew
+        lda todOld
+        rts
+.tnew   lda tod
+        rts
+LightT: .byte $FF,1,3
+
+; The weather. On CHANGING it may turn every half minute or so.
+Weather:
+        lda optWx
+        cmp #1
+        bne .wrts
+        lda shift
+        bne .wrts
+        lda shift+1
+        and #7
+        bne .wrts
+        jsr Rnd
+        and #7
+        ldx wet
+        bne .wstop
+        cmp #3                  ; dry: three chances in eight of rain
+        bcs .wrts
+        inc wet
+        ldx #14                 ; RAIN
+        bne .wsay
+.wstop  cmp #4                  ; wet: an even chance it stops
+        bcs .wrts
+        lda #0
+        sta wet
+        jsr Pavements
+        ldx #15                 ; RAIN STOPS
+.wsay   jsr Say
+        lda #120
+        sta msgT
+.wrts   rts
+
 ; The job's line: GET or TO, and the address's name.
 SayJob: ldx #8
         lda job
@@ -1438,9 +1802,9 @@ ResetCross:
         and #3
         tax
         lda CrossX,x
-        sta pedX+2
+        sta ballX
         lda #54
-        sta pedY+2
+        sta ballY
         lda #$FF
         sta pedDir
         rts
@@ -1450,82 +1814,6 @@ ResetCross:
 ; 16 dots apart, and placed 8 dots from each other, so their six pictures
 ; stand side by side: 48 dots. Each picture must be given its byte while the
 ; beam is still on the picture before it, so the timing below is exact.
-TEXTX   = 58                    ; the line's left edge
-        if <. > 130             ; keep the loop below inside one page. The
-        align 256               ; padding goes here, before the routine,
-        endif                   ; where nothing runs into it
-AfterTown:
-        sta WSYNC
-        lda #0
-        sta COLUBK
-        lda #TEXTX
-        ldx #0
-        jsr PosObj
-        lda #TEXTX+8
-        ldx #1
-        jsr PosObj
-        sta WSYNC
-        sta HMOVE
-        lda #3                  ; three close copies
-        sta NUSIZ0
-        sta NUSIZ1
-        lda #1                  ; each player waits for the other's byte
-        sta VDELP0
-        sta VDELP1
-        ldx #$0E
-        lda txtCol              ; dark while a new line is being made
-        cmp #6
-        bcs .lit
-        ldx #0
-.lit    stx COLUP0
-        stx COLUP1
-        lda #4
-        sta txtRow
-        lda #9                  ; five rows of two TV lines
-        sta txtLine
-.tl     sta WSYNC
-        ldy txtRow
-        lda txt,y
-        sta GRP0
-        lda txt+5,y
-        sta GRP1
-        lda txt+10,y
-        sta GRP0
-        lda txt+25,y
-        sta txtTmp
-        ldx txt+20,y
-        lda txt+15,y
-        ldy txtTmp
-        sta GRP1
-        stx GRP0
-        sty GRP1
-        sta GRP0
-        dec txtLine
-        bmi .tdone
-        lda txtLine
-        lsr
-        sta txtRow
-        bpl .tl
-.tdone
-        if >.tl != >.
-        echo "The text line crosses a page"
-        err
-        endif
-        sta WSYNC
-        lda #2
-        sta VBLANK
-        lda #0
-        sta GRP0
-        sta GRP1
-        sta GRP0
-        sta VDELP0
-        sta VDELP1
-        lda #TOVER
-        sta TIM64T
-        jsr NextJob
-        jsr Compose
-        jmp Overscan
-TOVER   = 33                    ; set by measuring
 
 ; Make one byte across of the text line, two letters, if the line has
 ; changed. One a frame, so a new line takes six frames to appear.
@@ -1550,10 +1838,10 @@ Compose:
         lsr
         lsr
         lsr
-        sta txtTmp
+        sta tCol                ; a spare byte: the picture is not using it now
         ldy tPF0
         lda Glyph,y
-        ora txtTmp
+        ora tCol
         sta txt,x
         inc tPF0
         inc tPF1
@@ -1571,7 +1859,7 @@ Say:    stx msgId
         lda MsgHi,x
         sta ptr+1
         ldy #11
-.say    lda (ptr),y
+.say    jsr GetName             ; the messages are in bank 4, with the names
         sta msgW,y
         dey
         bpl .say
@@ -1664,13 +1952,14 @@ Restore:
 ; mark it found, and say so.
 NewRoom:
         lda #24
-        sta pedX
+        sta wX
         lda #132
-        sta pedX+1
-        lda #54                 ; the top pavement
-        sta pedY
-        lda #40                 ; the bottom pavement
-        sta pedY+1
+        sta wX+1
+        lda #104
+        sta wX+2
+        lda #60
+        sta wX+3
+        jsr Pavements
         jsr ResetCross
         lda vanX                ; the car starts half a screen from the van
         clc
@@ -1700,23 +1989,14 @@ NewRoom:
         lda mapR,y
         ora MapMask,x
         sta mapW,y
-        sed
-        clc
-        lda found
-        adc #1
-        sta found
-        cld
 .known  ldx room
         lda RoomDist,x
         cmp dist
         beq .same
-        sta dist                ; a new district: name it for a while
-        clc
+        sta dist                ; a new district: name it for a while,
+        clc                     ; once the picture has been drawn
         adc #2
-        tax
-        lda #150
-        sta msgT
-        jmp Say
+        sta sayQ
 .same   rts
 
 ; Bring A back into 0-159 after adding or taking away a little.
@@ -1729,37 +2009,12 @@ WrapX:  cmp #160
 .neg    adc #159
 .ok     rts
 
-; Put object X with its left edge at screen dot A.
-        if <. > 224             ; keep the loop inside one page
-        align 256
-        endif
-PosObj: clc
-        adc PosFix,x
-        cmp #160
-        bcc .in
-        sbc #160
-.in     sec
-        sta WSYNC
-.div    sbc #15
-        bcs .div
-        eor #7
-        asl
-        asl
-        asl
-        asl
-        sta HMP0,x
-        sta RESP0,x
-        rts
-        if >.div != >.
-        echo "The positioning loop crosses a page"
-        err
-        endif
 
 ; The positioning routine's offset, measured: players, then missiles and ball.
 PosFix: .byte 3,3,4,4,4
 VanLo:  .byte <VanUp,<VanDn,<VanLt,<VanRt
 VanHi:  .byte >VanUp,>VanDn,>VanLt,>VanRt
-VanSize: .byte 0,0,5,5
+VanSize: .byte $10,$10,$15,$15    ; and a missile 2 dots wide, like the other
 VanOff: .byte 0,0,$FD,$FD         ; keeps the van's middle still as it turns
 ; Four kinds of traffic, taken in turn across the town. Cars keep left.
 CarDX:  .byte 1,$FF,$FF,1
@@ -1777,7 +2032,6 @@ MapMask: .byte $70,$E0,$0E,$07,$70,$70,$E0,$0E,$07,$70
 GapMask: .byte $80,$10,$01,$08,$80,$80,$10,$01,$08,$00   ; the block to a room's right
 MapMid: .byte $20,$40,$04,$02,$20,$20,$40,$04,$02,$20    ; a room's middle block
 Times10: .byte 0,10,20,30,40,50
-DistCol: .byte $5A,$9A,$2A,$CA    ; the districts on the map
 JobCol: .byte $1E,$C8             ; yellow to collect, green to deliver
 HiBits: .byte $00,$80,$C0,$E0,$F0,$F8,$FC,$FE,$FF
 LoBits: .byte $00,$01,$03,$07,$0F,$1F,$3F,$7F,$FF
@@ -1807,12 +2061,12 @@ ClockLen: .byte 45,69,93,117,141,165,189,213,237
         subroutine              ; this bank's short labels are its own
         include "front.inc"
 
-scr     = pedX                  ; 0 title, 1 options, 2 leaving, 3 end of shift
-cur     = pedX+1                ; the options line the stick is on
-fvx     = pedX+2                ; the van in the title's street
-fmx     = pedY                  ; and the courier
-fireP   = pedY+1                ; the button as it was last frame
-joyP    = pedY+2                ; and the stick
+scr     = wX                    ; 0 title, 1 options, 2 leaving, 3 end of shift
+cur     = wX+1                  ; the options line the stick is on
+fvx     = wX+2                 ; the van in the title's street
+fmx     = wX+3                  ; and the courier
+fireP   = wY                    ; the button as it was last frame
+joyP    = wY+1                 ; and the stick
 go      = pedDir                ; 1 to start the shift
 frow    = txtCol                ; the row of text being made
 
@@ -1830,6 +2084,7 @@ Cold:   sei
         lda #1                  ; NORMAL
         sta optGame
         sta optClock
+        sta optWx
 Title:  ldx #$FF
         txs
         lda #0
@@ -2000,7 +2255,7 @@ FLogic: lda #0
 .ocur   stx cur
         rts
 .odown  inx
-        cpx #5
+        cpx #6
         bcc .ocur
         rts
 .oright inc opt,x
@@ -2022,14 +2277,17 @@ FLogic: lda #0
         sta optClock
         lda PreMark,y
         sta optMark
+        lda PreWx,y
+        sta optWx
         rts
-.ocust  cpx #3                  ; the clock or the mark changed by hand
+.ocust  cpx #4                  ; the clock or the mark changed by hand
         bcs .lrts2
         lda #3
         sta optGame
 .lrts2  rts
-OptN:   .byte 3,4,2,2,2
-OptBase: .byte 1,5,9,11,13
+OptN:   .byte 3,4,2,3,3,2
+OptBase: .byte S_GAME,S_CLOCK,S_MARK,S_WEATHER,S_LIGHT,S_SOUND
+PreWx:  .byte 0,1,1
 PreClock: .byte 0,1,2
 PreMark: .byte 0,0,1
 
@@ -2101,6 +2359,8 @@ TitleScreen:
         beq .nomen
         lda #<Man1
         sta ptr
+        lda #>Man1              ; the two shapes may be on different pages
+        sta ptr+1
 .nomen  ldx #39
 .st     sta WSYNC
         lda #$F0
@@ -2141,13 +2401,13 @@ TitleScreen:
         sta PF0
         sta PF1
         sta PF2
-        ldx #17                 ; nothing, or PRESS FIRE coming and going
+        ldx #S_BLANK            ; nothing, or PRESS FIRE coming and going
         lda scr
         bne .tsay
         lda frame
         and #32
         bne .tsay
-        ldx #16
+        ldx #S_PRESS
 .tsay   stx frow
         lda #$0E
         sta tCol
@@ -2200,8 +2460,6 @@ Fill:   ldx frow
         sta tCol
         txa
         beq .fhead
-        cpx #6
-        beq .ffoot
         dex
         cpx cur
         bne .fdim
@@ -2214,15 +2472,13 @@ Fill:   ldx frow
         bne .fcopy
 .fhead  lda #$1C
         sta tCol
-        ldx #0
+        ldx #S_OPTIONS
         beq .fcopy
-.ffoot  ldx #15
-        bne .fcopy
 .fend   lda #$0C
         sta tCol
         lda EndStr,x
         tax
-        cpx #23
+        cpx #S_RANK
         bne .fcopy
         lda total               ; the rank, by the total
         cmp #$01
@@ -2271,7 +2527,7 @@ Fill:   ldx frow
 .flow   ldy #10
         jsr PutBCD
 .fdone  rts
-EndStr: .byte 18,19,20,21,22,23,16
+EndStr: .byte S_OVER,S_DELIV,S_LOST,S_PAY,S_TOTAL,S_RANK,S_PRESS
 
 ; Two decimal digits of A into the line at letter Y.
 PutBCD: pha
@@ -2395,6 +2651,137 @@ FPos:   clc
         echo "The front's text crosses a page"
         err
         endif
+; ------------------------------------------------------------------ the people
+; Kept in this bank because the rules' bank is full. Bank 1 calls Walkers.
+FRnd:   lda rng
+        lsr
+        bcc .frnd
+        eor #$B8
+.frnd   sta rng
+        rts
+; One of the four people on the pavements, X: 0 and 3 walk right, 1 and 2
+; left; 0 and 2 along the top, 1 and 3 along the bottom. Now and then one turns up a lane and is gone, and
+; later comes out of a lane somewhere along the road.
+Walkers:
+Walker: lda wY,x
+        cmp #$FF
+        bne .wseen
+        dec wX,x              ; out of sight: wait, then look for a lane
+        bne .wrts2
+        jsr FRnd
+        and #15
+        clc
+        adc #2
+        tay
+        jsr LaneOpen
+        bne .wagain
+        tya
+        asl
+        asl
+        adc #1
+        sta wX,x
+        lda Deep,x
+        sta wY,x
+        lda alley
+        ora PBit,x
+        sta alley
+        rts
+.wagain lda #1
+        sta wX,x
+        rts
+.wseen  cmp Home,x
+        beq .wwalk
+        lda alley
+        and PBit,x
+        beq .win
+        lda wY,x              ; coming out
+        sec
+        sbc PStep,x
+        sta wY,x
+        cmp Home,x
+        bne .wrts2
+        lda alley
+        eor PBit,x
+        sta alley
+        rts
+.win    lda wY,x              ; going in
+        clc
+        adc PStep,x
+        sta wY,x
+        cmp Deep,x
+        bne .wrts2
+        lda #$FF
+        sta wY,x
+        jsr FRnd
+        and #63
+        ora #32
+        sta wX,x
+.wrts2  rts
+.wwalk  lda wX,x
+        clc
+        adc PWalk,x
+        cmp #160
+        bcc .wx
+        lda PWrap,x
+.wx     sta wX,x
+        and #3
+        cmp #1
+        bne .wrts2
+        jsr FRnd
+        and #3
+        bne .wrts2
+        lda wX,x
+        lsr
+        lsr
+        cmp #20
+        bcc .wc
+        eor #$FF
+        adc #39
+.wc     tay
+        jsr LaneOpen
+        bne .wrts2
+        lda wY,x
+        clc
+        adc PStep,x
+        sta wY,x
+        lda alley
+        ora PBit,x
+        eor PBit,x
+        sta alley
+        rts
+; Is there a lane off person X's pavement at column Y, 0-19? Z set if so.
+LaneOpen:
+        stx tPF2
+        lda BlkOff,y
+        clc
+        adc PRow1,x
+        tax
+        lda RR,x
+        and BlkMask,y
+        bne .lo
+        ldx tPF2
+        lda BlkOff,y
+        clc
+        adc PRow2,x
+        tax
+        lda RR,x
+        and BlkMask,y
+.lo     sta tPF1                ; keep the answer while X is put back
+        ldx tPF2
+        lda tPF1
+        rts
+Home:   .byte 54,40,54,40
+Deep:   .byte 62,32,62,32
+PStep:  .byte 1,$FF,1,$FF        ; up a lane, or down one
+PWalk:  .byte 1,$FF,$FF,1        ; along the pavement
+PWrap:  .byte 0,159,159,0
+PBit:   .byte 1,2,4,8
+PRow1:  .byte 7,12,7,12
+PRow2:  .byte 6,13,6,13
+; A column's playfield byte, as a place in the room's memory, and its bit.
+BlkOff: .byte 0,0,0,0,20,20,20,20,20,20,20,20,40,40,40,40,40,40,40,40
+BlkMask: .byte $10,$20,$40,$80,$80,$40,$20,$10,$08,$04,$02,$01,$01,$02,$04,$08,$10,$20,$40,$80
+
         STUB 5
         BANK 6
         STUB 6
