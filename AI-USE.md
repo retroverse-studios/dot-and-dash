@@ -23,7 +23,7 @@ I brought the idea and chose what the game is: a courier's van seen from above, 
 
 I am a long-time watcher of the 2600 scene who makes things with AI. I am not an expert on this machine. The people credited in [`PRIOR-ART.md`](PRIOR-ART.md) are.
 
-When this file was first written I had played the look test but not yet the arcade build, and I had not yet read the code, the specification or the web page through. I will change this paragraph when I have.
+I check the work by playing it: in Stella and in the browser, and on a real console once there is a cartridge to try. I do not review the code line by line. The automated checks below do that job.
 
 ## What AI did not make
 
@@ -31,10 +31,10 @@ The tools: the [dasm](https://dasm-assembler.github.io/) assembler, the [Stella]
 
 ## How the work is checked
 
+- I play the builds. I played each stage of the look test in Stella, and what I said after each one changed the next. The arcade build is newer, and this line will say when I have played it through.
 - Every build is run in an emulator with no window, and every frame must be 262 TV lines. One frame at the start of each game is 263; the cause is not yet found.
 - Scripted drives check that the van reaches every room, stops at walls and at the town's edge, gives way to people, bumps the car, collects and delivers a parcel, and that three lost parcels end the game.
 - The tool that makes the rooms refuses a town where a road leaves one room and meets a wall in the next.
-- I play the builds in Stella.
 - Nothing has run on a real Atari 2600 yet.
 
 ## The project history

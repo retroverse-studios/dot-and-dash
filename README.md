@@ -47,7 +47,7 @@ make publish  copy the ROM to the web page's folder
 
 I have followed the Atari 2600 scene for years, mostly from the edges, and I am not an expert on this machine. The people credited in [`PRIOR-ART.md`](PRIOR-ART.md) are.
 
-Working with generative AI models lets me make things I could not make on my own. The design documents, the code, the tests, the pictures and the web page here were made by generative AI models under my direction. I chose what the game is and I play each build to decide what changes. [`AI-USE.md`](AI-USE.md) says which parts the models made, what I have and have not yet reviewed, and how the work is checked.
+Working with generative AI models lets me make things I could not make on my own. The design documents, the code, the tests, the pictures and the web page here were made by generative AI models under my direction. I chose what the game is, and I check the work by playing it. I do not review the code line by line; automated checks do that job. [`AI-USE.md`](AI-USE.md) says which parts the models made and how the work is checked.
 
 ## Licence
 
