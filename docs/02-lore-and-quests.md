@@ -96,6 +96,12 @@ The end of a shift shows the first page as its report card, then the rank.
 An ending of the old wire shows the second and third pages, then which of
 the three endings it was.
 
+**Built 2026-12-13, in part:** the first two pages, opened from the map by
+pushing the stick right, and the bumps on the end-of-shift screen. The
+button now opens the map with one press and closes it with another, so
+nothing has to be held while reading. Still to come: the notebook page,
+fines, parcels delivered in all, and the ledger at the depot.
+
 **Cost:** one screen in the front bank's style, and about eight more saved
 bytes for the counts. Built with quest 1, since the police give it its
 first numbers. The first two pages are worth having even with no quests.

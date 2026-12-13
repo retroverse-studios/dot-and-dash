@@ -452,12 +452,23 @@ FRONT = [
     ("SOUND", "SOUND     ON"), ("", "SOUND    OFF"),
     ("PRESS", "PRESS FIRE"), ("BLANK", ""),
     ("OVER", "SHIFT OVER"), ("DELIV", "DELIVERED 00"), ("LOST", "LOST      00"),
-    ("PAY", "PAY     0000"), ("TOTAL", "BANK    0000"),
+    ("PAY", "PAY     0000"), ("TOTAL", "BANK    0000"), ("BUMPS", "BUMPS     00"),
     ("RANK", "RANK TRAINEE"), ("", "RANK  DRIVER"), ("", "RANK  SENIOR"), ("", "RANK PARTNER"),
     ("BANK", "BANK    0000"),
     ("TAKE", "TAKE     VAN"), ("", "TAKE SCOOTER"), ("", "TAKE   LORRY"),
     ("BUY", "SCOOTER  100"), ("", "LORRY    150"), ("", "DOCKS     60"), ("", "WORKS    120"), ("", "HEIGHTS  180"),
     ("OWN", "SCOOTER  OWN"), ("", "LORRY    OWN"), ("", "DOCKS   OPEN"), ("", "WORKS   OPEN"), ("", "HEIGHTS OPEN"),
+]
+# The ledger's words: the firm's report card, in its own bank.
+LEDGER = [
+    ("SHIFT", "THE SHIFT"), ("DELIV", "DELIVERED 00"), ("LOST", "LOST      00"),
+    ("PAY", "PAY     0000"), ("BUMPS", "BUMPS     00"), ("ABOARD", "ABOARD    00"),
+    ("MINS", "MINS LEFT 00"),
+    ("FIRM", "THE FIRM"), ("BANK", "BANK    0000"),
+    ("RANK", "RANK TRAINEE"), ("", "RANK  DRIVER"), ("", "RANK  SENIOR"), ("", "RANK PARTNER"),
+    ("SHIFTS", "SHIFTS    00"), ("BEST", "BEST    0000"), ("VEH", "VEHICLES  00"),
+    ("DIST", "DISTRICTS 00"),
+    ("CASH", "CASH    0000"),
 ]
 NAME = "DOT & DASH"
 AMP = "010 101 010 101 011"
@@ -580,6 +591,27 @@ def main(build_dir):
                    ",".join("$%02X" % (int(r, 2) << 5) for r in rows) + "  ; " + ch)
     out.append("DIGIT0  = %d" % (ORDER.index("0") * 5))
     front(build_dir)
+    assert not any(link[50:]), "a road leaves the bottom of the town"
+    six = ["; Made by tools/make_town.py. Do not edit.",
+           "; Bank 6's own copies of three lists, and the ledger's letters and words."]
+    six += table("RLinkDn", [1 if v else 0 for v in link])
+    six += table("RAddrCol", [a[1] % ACROSS for a in addr])
+    six += table("RAddrRow", [a[1] // ACROSS for a in addr])
+    for label, shift in (("LGlyph", 5), ("LGlyphR", 1)):
+        for i, ch in enumerate(ORDER):
+            rows = FONT[ch].split()[::-1]
+            six.append(("%-8s" % (label if i == 0 else "")) + ".byte " +
+                       ",".join("$%02X" % (int(r, 2) << shift) for r in rows) + "  ; " + ch)
+    six.append("LDIG0   = %d" % (ORDER.index("0") * 5))
+    for i, (name, m) in enumerate(LEDGER):
+        if name:
+            six.append("L_%s = %d" % (name, i))
+        assert len(m) <= 12, m
+        m = m if len(m) == 12 else m.center(12)
+        six.append("LStr%-2d  .byte %s  ; %s" % (i, ",".join(str(ORDER.index(c) * 5) for c in m), m))
+    six.append("LStrLo  .byte " + ",".join("<LStr%d" % i for i in range(len(LEDGER))))
+    six.append("LStrHi  .byte " + ",".join(">LStr%d" % i for i in range(len(LEDGER))))
+    open(os.path.join(build_dir, "six.inc"), "w").write("\n".join(six) + "\n")
     msgs = ["; Messages: 12 letters each, as places in Glyph."]
     for i, m in enumerate(MESSAGES):
         assert len(m) <= 12, m

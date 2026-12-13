@@ -51,6 +51,13 @@ done    = RR+124        ; deliveries made
 jobD    = RR+125        ; rooms from where the leg began to its address
 pay     = RR+126        ; the last delivery's pay, two decimal digits
 src     = RR+127        ; the room the parcel was collected in
+; Six more, where the map would keep roads down from the bottom row of the
+; town. There are none, and the map no longer looks there.
+fireW   = RR+66         ; the button as it was last frame: bit 7 set, up
+bumps   = RR+67         ; cars and people bumped this shift, two decimal digits
+heat    = RR+68         ; for the police; not used yet
+shifts  = RR+69         ; shifts worked, two decimal digits
+best    = RR+70         ; the best shift's pay, four decimal digits
 
         seg.u vars
         org $80
@@ -155,15 +162,23 @@ ToLogic   = $FFD6
 Boot      = $FFDC
 CopyRoom  = $FFE2
 FarPay    = $FF92
+Far6      = $FF82
+ToLedger  = $FF8C
 
         mac STUB
-        org {1}*$1000+$F92
-        rorg $FF92
+        org {1}*$1000+$F82
+        rorg $FF82
+        bit $FFFA               ; Far6: bank 6 works out the map's roads
+        jsr Six
+        bit $FFF5
+        rts
+        bit $FFFA               ; ToLedger: bank 6 draws the ledger
+        jmp Ledger
         bit $FFF7               ; FarPay: bank 3 has the road distances and
         jsr Pay                 ; works out the pay
         bit $FFF5
         rts
-        bit $FFF9               ; FarWalk: bank 5 moves the people on the
+        bit $FFFA               ; FarWalk: bank 6 moves the people on the
         jsr Walkers             ; pavements, and comes back
         bit $FFF5
         rts
@@ -416,6 +431,8 @@ MapDraw:
         sta PF2
         dey
         bne .ml3
+        cpx #30                 ; no roads lead down from the bottom row
+        beq .mlast
         ldy #5
 .ml4 sta WSYNC
         lda vlR,x
@@ -449,6 +466,15 @@ MapDraw:
         cpx #36
         beq .mend
         jmp .mrow
+.mlast  sta WSYNC
+        lda #0
+        sta PF0
+        sta PF1
+        sta PF2
+        ldy #5
+.ml5    sta WSYNC
+        dey
+        bne .ml5
 .mend
         jsr MapEdge             ; a line along the bottom
         lda #$31
@@ -717,20 +743,28 @@ Frame:
         ldx #2
         stx leave
 .nosel
-        lda INPT4               ; fire held: the map, and the cash so far
-        bmi .play
+        lda INPT4               ; a press of the button opens the map, and
+        and #$80                ; another closes it
+        cmp fireW
+        sta fireW-128
+        beq .nofire
+        tax
+        bmi .nofire             ; the button was let go
         lda mapUp
-        bne .mapgo
+        bne .shut
         inc mapUp
         lda #$FF                ; the roads are drawn afresh
         sta lrow
         ldx #0
         stx msgT
         jsr Say
-.mapgo  jmp MapFrame
-.play   lda mapUp
+.nofire lda mapUp
         beq .play2
-        lda #0
+        cmp #2                  ; the ledger's pages come after the map
+        bcc .mapgo
+        jmp ToLedger
+.mapgo  jmp MapFrame
+.shut   lda #0
         sta mapUp
         sta msgT
         jsr Unblink
@@ -749,6 +783,17 @@ Frame:
         jmp .pdone              ; nor for driving or the people
 .play2
 
+        jmp .touch
+; A bump is counted, up to 99.
+Bump:   sed
+        clc
+        lda bumps
+        adc #1
+        bcs .b99
+        sta bumps-128
+.b99    cld
+        rts
+.touch
 ; Did the last picture show the van touching something?
         bit CXP0FB
         bpl .nowall
@@ -764,6 +809,7 @@ Frame:
         bmi .carhit
         jmp .clean
 .carhit
+        jsr Bump
         lda #60                 ; the car backs off and waits
         sta carWait
         lda #20                 ; and the van sits still a moment
@@ -791,6 +837,7 @@ Frame:
         jmp .clean
 .ped    lda stun                ; the van gives way: it cannot move while
         bne .still              ; it touches a person
+        jsr Bump
         lda #10
         sta sndT
         lda #4
@@ -1257,7 +1304,7 @@ MapFrame:
 ; address is even if the driver has never been there. Done before the
 ; picture starts; Unblink puts the blocks back as they were.
 Blink:  jsr Unblink
-        jsr Roads
+        jsr Far6                ; the roads, and the stick: bank 6
         lda frame
         and #16
         beq .nb1
@@ -1305,94 +1352,6 @@ Flip:   lda Times6,x
         lda hmR,x
         eor MapMask,y
         sta hmW,x
-        rts
-
-; The map's roads. A thin line joins a room to each room it has a road to,
-; for the rooms found and for the address's room, found or not. One row of
-; the town is worked out each frame, so the lines take a tenth of a second
-; to appear.
-Roads:  ldx lrow
-        bpl .rrow
-        lda #0
-        ldx #71
-.rclr   sta hmW,x
-        dex
-        bpl .rclr
-        sta lrow
-        rts
-.rrow   ldy Times6,x
-        ldx #6                  ; the row's blocks
-.rcp    lda mapR,y
-        sta hmW,y
-        iny
-        dex
-        bne .rcp
-        lda #9
-        sta lcol
-.rcol   ldx lrow
-        ldy lcol
-        lda Times6,x
-        clc
-        adc MapByte,y
-        sta tPF0                ; where this room's block is kept
-        tax
-        lda mapR,x
-        and MapMask,y
-        bne .ryes
-        lda optMark
-        bne .rnext
-        ldx tgt
-        lda AddrCol,x
-        cmp lcol
-        bne .rnext
-        lda AddrRow,x
-        cmp lrow
-        bne .rnext
-.ryes   ldx tPF0                ; the main road, to the right
-        lda hmR,x
-        ora GapMask,y
-        sta hmW,x
-        cpy #0
-        beq .rnl
-        ldx lrow                ; and to the left
-        lda Times6,x
-        clc
-        adc MapByte-1,y
-        tax
-        lda hmR,x
-        ora GapMask-1,y
-        sta hmW,x
-.rnl    ldx lrow
-        lda Times10,x
-        clc
-        adc lcol
-        sta tPF1                ; the room's number
-        tax
-        lda LinkDn,x            ; a road down
-        beq .rnd
-        ldx tPF0
-        lda vlR,x
-        ora MapMid,y
-        sta vlW,x
-.rnd    ldx tPF1                ; a road up
-        cpx #10
-        bcc .rnext
-        lda LinkDn-10,x
-        beq .rnext
-        ldx tPF0
-        lda vlR-6,x
-        ora MapMid,y
-        sta vlW-6,x
-.rnext  dec lcol
-        bmi .rend
-        jmp .rcol
-.rend
-        ldx lrow
-        inx
-        cpx #6
-        bcc .rset
-        ldx #0
-.rset   stx lrow
         rts
 
 ; ----------------------------------------------------------------------- jobs
@@ -2175,6 +2134,10 @@ Cold:   sei
 .fc     sta 0,x
         dex
         bne .fc
+        ldx #5                  ; and the counts kept in the extra memory
+.fz     sta fireW-128,x
+        dex
+        bpl .fz
         jsr Defaults
         bit INPT4               ; the button held at switch-on: start afresh,
         bpl .nold               ; whatever the SaveKey holds
@@ -2201,7 +2164,24 @@ EndShift:
         lda cash
         adc total
         sta total
-        cld
+        lda shifts              ; one more shift worked
+        clc
+        adc #1
+        bcs .s99
+        sta shifts-128
+.s99    cld
+        lda cash                ; was it the best yet?
+        cmp best
+        bcc .nbest
+        bne .best
+        lda cash+1
+        cmp best+1
+        bcc .nbest
+.best   lda cash
+        sta best-128
+        lda cash+1
+        sta best+1-128
+.nbest
         jsr DarkSave
         jsr FInit
         lda #3
@@ -2272,7 +2252,11 @@ FOver:  sta WSYNC
         lda go
         bne .fgo
         jmp FFrame
-.fgo    jsr DarkSave            ; what was bought and chosen is kept
+.fgo    lda #0                  ; the button is down now; nothing bumped yet
+        sta fireW-128
+        sta bumps-128
+        sta heat-128
+        jsr DarkSave            ; what was bought and chosen is kept
         jmp Boot                ; bank 1 starts the shift
 
 ; The firm as it is when the console is first switched on.
@@ -2336,7 +2320,7 @@ Save:   jsr KStart
         jsr KPut
         lda #$44                ; two bytes to know our own save by
         jsr KPut
-        lda #$26
+        lda #$27
         jsr KPut
         ldy #0
         sty tPF2                ; the bytes added up, to check them by
@@ -2349,6 +2333,16 @@ Save:   jsr KStart
         iny
         cpy #SAVEN
         bne .sv
+        ldy #0                  ; then the shifts worked and the best shift
+.sv2    lda shifts,y
+        clc
+        adc tPF2
+        sta tPF2
+        lda shifts,y
+        jsr KPut
+        iny
+        cpy #3
+        bne .sv2
         lda tPF2
         jsr KPut
 .sx     jmp KStop
@@ -2370,7 +2364,7 @@ Load:   jsr KStart
         bne .lbad
         clc
         jsr KGet
-        cmp #$26
+        cmp #$27
         bne .lbad
         ldy #0
         sty tCol
@@ -2383,11 +2377,25 @@ Load:   jsr KStart
         iny
         cpy #SAVEN
         bne .lv
+        ldy #0
+.lv2    clc
+        jsr KGet
+        sta shifts-128,y
+        clc
+        adc tCol
+        sta tCol
+        iny
+        cpy #3
+        bne .lv2
         sec                     ; the last byte: no more, thank you
         jsr KGet
         cmp tCol
         beq .lx
         jsr Defaults            ; the save is damaged
+        lda #0
+        sta shifts-128
+        sta best-128
+        sta best+1-128
         jmp KStop
 .lbad   sec
         jsr KGet
@@ -2946,6 +2954,8 @@ Fill:   ldx frow
         dex
         beq .flost
         dex
+        beq .fbump
+        dex
         beq .fpay
         dex
         bne .fdone
@@ -2959,13 +2969,15 @@ Fill:   ldx frow
         jsr PutBCD
         lda cash+1
         jmp .flow
+.fbump  lda bumps
+        jmp .flow
 .fdel   lda delD
         jmp .flow
 .flost  lda lostD
 .flow   ldy #10
         jsr PutBCD
 .fdone  rts
-EndStr: .byte S_OVER,S_DELIV,S_LOST,S_PAY,S_TOTAL,S_RANK,S_PRESS
+EndStr: .byte S_OVER,S_DELIV,S_LOST,S_BUMPS,S_PAY,S_TOTAL,S_RANK
 
 ; Two decimal digits of A into the line at letter Y.
 PutBCD: pha
@@ -3089,6 +3101,117 @@ FPos:   clc
         echo "The front's text crosses a page"
         err
         endif
+        STUB 5
+        BANK 6
+        subroutine
+        include "six.inc"
+; The map's roads. A thin line joins a room to each room it has a road to,
+; for the rooms found and for the address's room, found or not. One row of
+; the town is worked out each frame, so the lines take a tenth of a second
+; to appear.
+Six:    lda SWCHA
+        and #$F0
+        ldx lrow
+        bpl .rstick
+        sta blk                 ; the map has just opened: the stick as it is
+        lda #0
+        ldx #65
+.rclr   sta hmW,x
+        dex
+        bpl .rclr
+        sta lrow
+        rts
+.rstick cmp blk                 ; the stick pushed right turns to the ledger
+        beq .rrow
+        sta blk
+        asl
+        bcs .rrow
+        lda #2
+        sta mapUp
+.rrow   ldx lrow
+        ldy RTimes6,x
+        ldx #6                  ; the row's blocks
+.rcp    lda mapR,y
+        sta hmW,y
+        iny
+        dex
+        bne .rcp
+        lda #9
+        sta lcol
+.rcol   ldx lrow
+        ldy lcol
+        lda RTimes6,x
+        clc
+        adc RMapByte,y
+        sta tPF0                ; where this room's block is kept
+        tax
+        lda mapR,x
+        and RMapMask,y
+        bne .ryes
+        lda optMark
+        bne .rnext
+        ldx tgt
+        lda RAddrCol,x
+        cmp lcol
+        bne .rnext
+        lda RAddrRow,x
+        cmp lrow
+        bne .rnext
+.ryes   ldx tPF0                ; the main road, to the right
+        lda hmR,x
+        ora RGapMask,y
+        sta hmW,x
+        cpy #0
+        beq .rnl
+        ldx lrow                ; and to the left
+        lda RTimes6,x
+        clc
+        adc RMapByte-1,y
+        tax
+        lda hmR,x
+        ora RGapMask-1,y
+        sta hmW,x
+.rnl    ldx lrow
+        lda RTimes10,x
+        clc
+        adc lcol
+        sta tPF1                ; the room's number
+        tax
+        lda RLinkDn,x            ; a road down
+        beq .rnd
+        ldx tPF0
+        lda vlR,x
+        ora RMapMid,y
+        sta vlW,x
+.rnd    ldx tPF1                ; a road up
+        cpx #10
+        bcc .rnext
+        lda RLinkDn-10,x
+        beq .rnext
+        ldx tPF0
+        lda vlR-6,x
+        ora RMapMid,y
+        sta vlW-6,x
+.rnext  dec lcol
+        bmi .rend
+        jmp .rcol
+.rend
+        ldx lrow
+        inx
+        cpx #6
+        bcc .rset
+        ldx #0
+.rset   stx lrow
+        rts
+
+RTimes6: .byte 0,6,12,18,24,30
+RMapByte: .byte 0,1,1,2,2,3,4,4,5,5
+RMapMask: .byte $70,$E0,$0E,$07,$70,$70,$E0,$0E,$07,$70
+RGapMask: .byte $80,$10,$01,$08,$80,$80,$10,$01,$08,$00
+RMapMid: .byte $20,$40,$04,$02,$20,$20,$40,$04,$02,$20
+RTimes10: .byte 0,10,20,30,40,50
+
+        subroutine
 ; ------------------------------------------------------------------ the people
 ; Kept in this bank because the rules' bank is full. Bank 1 calls Walkers.
 FRnd:   lda rng
@@ -3220,8 +3343,8 @@ PRow2:  .byte 6,13,6,13
 BlkOff: .byte 0,0,0,0,20,20,20,20,20,20,20,20,40,40,40,40,40,40,40,40
 BlkMask: .byte $10,$20,$40,$80,$80,$40,$20,$10,$08,$04,$02,$01,$01,$02,$04,$08,$10,$20,$40,$80
 
-        STUB 5
-        BANK 6
+
+        include "ledger.asm"
         STUB 6
         BANK 7
         STUB 7

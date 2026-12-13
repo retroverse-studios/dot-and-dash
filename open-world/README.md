@@ -16,7 +16,7 @@ make check   run it without a window and count the TV lines
 | Control | In Stella | Does |
 | --- | --- | --- |
 | Stick | Arrow keys | Drive. On the options, up and down choose a line, left and right change it |
-| Fire | Space | On the title and the options: go on. At the depot: buy the line, or on TAKE drive off. Driving, held: the map, and the cash so far |
+| Fire | Space | On the title and the options: go on. At the depot: buy the line, or on TAKE drive off. Driving: press for the map and the cash so far, press again to close it. With the map up, stick right and left turn the ledger's pages |
 | Colour/B&W switch | F3 colour, F4 B&W | B&W turns the light to its opposite: day to night, morning to dusk |
 | Select | F1 (Fn+F1 on a Mac laptop) | Knock off early: straight to the end of the shift |
 | Reset | F2 (Fn+F2 on a Mac laptop) | Back to the title |
@@ -47,9 +47,9 @@ make check   run it without a window and count the TV lines
 - **People.** Four walk the pavements, two each way. The console has only two missiles to draw them with, so two are shown one frame and the other two the next; they flicker a little. Now and then one turns up a lane and is gone, and later comes out of a lane somewhere along the road. Every person is the same size, 2 dots wide and two steps tall, the one crossing the road included; the address keeps its wide dash.
 - **The shift** is eight minutes. When the time is up with a parcel aboard, the line says `LAST JOB` and the shift ends when that parcel is delivered or lost. Otherwise it ends at once.
 - **End of shift.** Parcels delivered and lost, the shift's pay, the firm's bank, and a rank by how many of the five things at the depot the firm has bought: TRAINEE with none, DRIVER with one or two, SENIOR with three or four, PARTNER with all five. Fire goes back to the title. The options, the bank and what was bought are kept.
-- **Saving** (milestone 6). A SaveKey or an AtariVox in the right-hand port keeps the options, the bank, what the firm owns and the vehicle last taken. It is written when the van drives off from the depot and at the end of a shift, and read when the console is switched on. Hold the button while switching on to start afresh. Without one, everything is kept until the console is switched off. The rooms found are not saved.
+- **Saving** (milestone 6). A SaveKey or an AtariVox in the right-hand port keeps the options, the bank, what the firm owns, the vehicle last taken, the shifts worked and the best shift's pay. It is written when the van drives off from the depot and at the end of a shift, and read when the console is switched on. Hold the button while switching on to start afresh. Without one, everything is kept until the console is switched off. The rooms found are not saved.
 
-  The save is twelve bytes at address $3000 of the SaveKey (`SAVEAT` in the source). That address is a placeholder. AtariAge keeps a list of which game uses which part of a SaveKey, and Dot & Dash needs its own entry on it before anyone else is asked to save with it.
+  The save is fifteen bytes at address $3000 of the SaveKey (`SAVEAT` in the source). That address is a placeholder. AtariAge keeps a list of which game uses which part of a SaveKey, and Dot & Dash needs its own entry on it before anyone else is asked to save with it.
 
   To try it in Stella: `stella -rc SAVEKEY build/openworld.bin`. The manual is [`../site/handbook-2.html`](../site/handbook-2.html).
 - **The depot** (milestone 5). After the options comes the depot: the bank, the vehicle to take out, and five things to buy. Up and down choose a line. On TAKE, left or right changes the vehicle and fire drives off. On any other line fire buys it; the line is green if the bank can pay and red if not.
@@ -74,7 +74,7 @@ The spec's COMPASS and TRAFFIC lines are left off the options until they do some
 - A delivery pays 2, and 2 for each room of the trip by road, and 1 for each fifth of the clock left. The line says `PAID 11`. The trip is the shortest drive from where the parcel was collected, so a delivery that has to go round pays for the detour. The clock is still set by the straight distance, so those jobs are tight.
 - If the clock runs out the line says `TOO LATE` and the firm offers another job. Nothing else is lost. There are no lives and no end.
 - Jobs start near, within two rooms, and reach one room further for every two deliveries.
-- Hold fire for the map. The van's room blinks slowly and the address's room blinks fast, whether or not you have found it yet. The line shows the cash. The clock keeps running.
+- Press fire for the map and press it again to close it. The van's room blinks slowly and the address's room blinks fast, whether or not you have found it yet. The line shows the cash. The clock keeps running.
 - The map shows the roads. A thin line joins a room to each room it has a road to: across along the main road, and up or down where a side street goes through. Not every room has a road to the room above or below, so the way to an address may go round. The address's room shows its roads even before you have found it.
 
 ![The map at the start, and with every room found](map-roads.png)
@@ -100,6 +100,11 @@ These are the program checks. Michael plays each build in Stella; his notes go i
 - Title, options and end of shift: every frame is 262 lines on each screen. Scripted runs chose options and saw them work in the game: SHORT made the first clock a quarter shorter, LONG a third longer, OFF stopped it, DAY changed the sky, and HARD set SHORT and MAP MARK OFF.
 - A test build with a shift of seven seconds (`make build/testshift.bin`) reached the end screen. With the address on the main road as well, it showed 7 delivered, pay 85 and total 85.
 - Handing over between the screens and the game gives one frame a few lines long, by the checker's count: one line going to the title or the end screen, and a dark frame on the way into the game.
+- **The ledger** (2026-12-13). With the map up, the stick pushed right turns to the firm's report card, and left turns back. Page one is the shift: delivered, lost, pay, bumps, parcels aboard, minutes left. Page two is the firm: bank, rank, shifts worked, best shift, vehicles, districts. The clock keeps running. A third page, the notebook, waits for the quests in [`docs/02-lore-and-quests.md`](../docs/02-lore-and-quests.md). A bump is counted each time the van hits a car or first touches a person, and the end of the shift shows the count.
+
+  ![The ledger's two pages](ledger.png)
+
+  The ledger, the map's roads and the people on the pavements are in bank 6, which was empty. The six bytes the ledger's counts need were found in the cartridge's extra memory, where the map kept roads leading down from the bottom row of the town: there are none.
 - Not tested by program: the Select switch (the checker cannot press it), LAST JOB, SOUND OFF, and what the map looks like with MAP MARK OFF.
 
 - Milestone 4: a test build whose day turns every few seconds (`make build/testcycle.bin`) went through morning, day, dusk and night with the three messages. WEATHER WET set rain from the start, and the van slid five dots after the stick was let go. A person was seen to come out of a lane and rejoin the pavement.
@@ -127,3 +132,4 @@ These are the program checks. Michael plays each build in Stella; his notes go i
 ## Fixed on the way
 
 A line meant to keep the text loop inside one page of memory put its padding in the middle of running code once the code grew, and the game restarted itself every frame. The padding now goes before the routine. The text test and the town test had the same line and are fixed too; neither had shown the fault.
+- The ledger, 2026-12-13: a scripted run opened the map with one press, turned to both pages and back, and closed it with another press; every frame was 262 lines, on the plain build and on the one with every room found. A 9,100-frame drive counted 27 bumps and still delivered 21 parcels in the test build. With the SaveKey model, a first run saved one shift worked and a second run read it back and saved two.
