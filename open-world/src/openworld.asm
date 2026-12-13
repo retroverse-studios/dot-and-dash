@@ -49,7 +49,7 @@ msgR    = RR+108
 shift   = RR+120        ; frames left of the shift, two bytes
 delD    = RR+122        ; parcels delivered this shift, two decimal digits
 lostD   = RR+123        ; and lost
-fireW   = RR+124        ; bit 7 set: the button was up last frame. Bit 6: a plain parcel is aboard. Low four bits: the jobs Pronto took this shift
+fireW   = RR+124        ; bit 7 set: the button was up last frame. Bit 6: a plain parcel is aboard. Bits 4 and 5: how much of the key has been tapped. Low four bits: the jobs Pronto took this shift
 jobD    = RR+125        ; rooms from where the leg began to its address
 pay     = RR+126        ; the last delivery's pay, two decimal digits
 src     = RR+127        ; the room the parcel was collected in
@@ -60,7 +60,7 @@ heat    = RR+67         ; the police: low four bits how closely Hale watches, hi
 rival   = RR+68         ; high four bits: the shifts that beat Pronto. Low four: Mr Finch's trust
 shifts  = RR+69         ; shifts worked, two decimal digits
 clues   = RR+70         ; the old wire: a bit for each of eight things customers have said
-wire    = RR+71         ; bit 7: this room has a door of the old wire; bit 6: not yet looked; bits 1 and 2: which; bit 0: the van has just come up by it, and it stays shut until the van leaves
+wire    = RR+71         ; kept: bit 5 the copy book is aboard, bit 4 the office is open. Not kept: bit 7: this room has a door of the old wire; bit 6: not yet looked; bits 1 and 2: which; bit 0: the van has just come up by it, and it stays shut until the van leaves
 
         seg.u vars
         org $80
@@ -714,8 +714,11 @@ Start:
         sta ry
         lda #STARTY*10+STARTX
         sta room
-        lda #0                  ; the depot's room has no door
+        lda wire                ; the depot's room has no door
+        and #$38
         sta wire-128
+        lda #0
+        sta carWait
         lda #$FF                ; so the first room names its district
         sta dist
         lda #76
@@ -776,6 +779,11 @@ Frame:
         beq .nofire
         eor fireW               ; the button's bit turned over, the rest kept
         sta fireW-128
+        ldx #4                  ; at the office door below, the button is
+        jsr Far7                ; a telegraph key: bank 7 says if it was
+        cmp #0
+        bne .nofire
+        bit fireW
         bmi .nofire             ; the button was let go
         lda mapUp
         bne .shut
@@ -1027,9 +1035,14 @@ Bump:   ldx #1
         cmp #151
         bne .mv
         lda room
-        cmp #TUNZ
+        cmp #OFFICE
         beq .limR
-        bit room
+        cmp #TUNZ               ; the passage's east end: the office door
+        bne .east
+        lda wire
+        and #$10
+        beq .limR
+.east   bit room
         bvs .rtun
         lda rx
         cmp #9
@@ -1046,14 +1059,21 @@ Bump:   ldx #1
         bit room
         bvc .lim1
         ldx #37                 ; CAVED IN
+        lda room
+        eor #TUNZ
+        bne .lim1
+        lda vanX
+        bpl .lim1               ; the west side of that room
+        ldx #38                 ; A SHUT DOOR
 .lim1   cpx msgId
         beq .moved
         jsr Say
         jmp .moved
 .entered
-        lda #$40                ; has this room a door of the old wire?
-        sta wire-128            ; Asked next frame: this one is full. And a
-                                ; door the van came up by opens again
+        lda wire                ; has this room a door of the old wire?
+        and #$38                ; Asked next frame: this one is full. And a
+        ora #$40                ; door the van came up by opens again
+        sta wire-128
         jsr NewRoom
         jsr Commit
         lda #1                  ; the car waits a frame too
@@ -2047,8 +2067,6 @@ NewRoom:
         adc #80
         jsr WrapX
         sta carX
-        lda #0
-        sta carWait
 
         bit room                ; below the town: bank 7 makes the room
         bvc .ntown
@@ -3774,14 +3792,17 @@ BlkMask: .byte $10,$20,$40,$80,$80,$40,$20,$10,$08,$04,$02,$01,$01,$02,$04,$08,$
         BANK 7
 ; ===================================================================== bank 7
 ; The old wire: its doors, and the rooms below the town.
-Seven:  dex                     ; bank 1 asks for one of four things
+Seven:  dex                     ; bank 1 asks for one of five things
         bmi DoorBall
         bne .sv2
         jmp UseDoor
 .sv2    dex
         bne .sv3
         jmp TunRoom
-.sv3    jmp DoorHere
+.sv3    dex
+        bne .sv4
+        jmp DoorHere
+.sv4    jmp Key
 
 ; The old wire's doors: four, one in each district, each where an address
 ; stands, and each open once a customer has said where it is. Below them
@@ -3789,6 +3810,9 @@ Seven:  dex                     ; bank 1 asks for one of four things
 ; each door and the wire along its roof. Rooms below are numbered from 64.
 TUN0    = 64
 TUNZ    = 70
+OFFICE  = 71                    ; beyond the east end, behind its door
+BOOKX   = 76                    ; the copy book, on the office floor
+BOOKY   = 66
 LADX    = 76                    ; a ladder
 LADY    = 57                    ; low in the passage: keep high to drive past
 ; The chapel, the icehouse, the orchard, Kiln Row.
@@ -3820,7 +3844,7 @@ DoorHere:
         ora #$80
 .dhs    sta tPF0
         lda wire
-        and #1
+        and #$39
         ora tPF0
         sta wire-128
         rts
@@ -3845,7 +3869,18 @@ DoorBall:
         lda DY,x
         sta ballY
         rts
-.dbt    jsr Ladder
+.dbt    lda room
+        cmp #OFFICE
+        bne .dbl
+        lda wire                ; the office: the copy book, until taken
+        and #$20
+        bne .dbh
+        lda #BOOKX
+        sta ballX
+        lda #BOOKY
+        sta ballY
+        rts
+.dbl    jsr Ladder
         bne .dbh
         lda clues
         and DClue,x
@@ -3885,7 +3920,22 @@ UseDoor:
         lda #36                 ; THE OLD WIRE
         sta sayQ
         bne .dsnd
-.up     jsr Ladder
+.up     lda room
+        cmp #OFFICE
+        bne .climb
+        lda wire                ; the copy book goes aboard
+        ora #$20
+        sta wire-128
+        lda #40                 ; THE COPYBOOK
+        sta sayQ
+        lda #40
+        sta sndT
+        lda #12
+        sta sndC
+        lda #9
+        sta sndF
+        rts
+.climb  jsr Ladder
         lda DRoom,x
         sta room
         lda DCol,x
@@ -3898,7 +3948,9 @@ UseDoor:
         sta vanY
         lda DSF,x
         sta vanF
-        lda #$41                ; shut until the van leaves the room
+        lda wire                ; shut until the van leaves the room
+        and #$38
+        ora #$41
         sta wire-128
 .dsnd   lda #20
         sta sndT
@@ -3909,30 +3961,129 @@ UseDoor:
         rts
 
 ; A room below the town: rock above and below, the passage between, and
-; the wire as dots and dashes along its roof. No people.
+; the wire along its roof: a dot and a dash, and by the mirror a dash and
+; a dot. That is the key. No people. The office is the same with a higher
+; roof and a desk.
 TunRoom:
         ldy #19
 .tr     lda #$FF
         cpy #8
         bcs .trw
         cpy #3
-        bcs .tro
-        cpy #2
-        bne .trw
-        lda #$EE
-        .byte $2C
-.tro    lda #0
+        bcc .trw
+        lda #0
 .trw    sta RW,y
         sta RW+20,y
         sta RW+40,y
         dey
         bpl .tr
-        lda #$FF
+        lda room
+        cmp #OFFICE
+        beq .troff
+        lda #$C0                ; the dot
+        sta RW+2
+        lda #$1F                ; the dash
+        sta RW+22
+        sta RW+42
+        bne .trp
+.troff  lda #0
+        sta RW+1
+        sta RW+21
+        sta RW+41
+        sta RW+2
+        sta RW+22
+        lda #$E0                ; the desk
+        sta RW+42
+.trp    lda #$FF
         sta wY
         sta wY+1
         sta wY+2
         sta wY+3
         sta ballY
         rts
+
+; The button has gone down or come up. At the shut office door it is a
+; telegraph key: a short press is a dot and a long one a dash, and the door
+; opens to dot, dash, dash, dot. Returns 1 if the press was the key's.
+Key:    lda room
+        cmp #TUNZ
+        bne .k0
+        lda vanX
+        cmp #150
+        bne .k0
+        lda mapUp
+        bne .k0
+        lda wire
+        and #$10
+        bne .k0
+        bit fireW
+        bmi .krel
+        lda #120                ; down: the car's wait, idle below, counts
+        sta carWait             ; the frames
+        lda #$4F
+        sta sndT
+        lda #4
+        sta sndC
+        lda #17
+        sta sndF
+        lda #1
+        rts
+.k0     lda #0
+        rts
+.krel   lda fireW
+        lsr
+        lsr
+        lsr
+        lsr
+        and #3
+        tax
+        lda carWait             ; let go within 12 frames: a dot
+        cmp #109
+        lda #0
+        sta sndT
+        rol
+        eor KeyPat,x
+        bne .kbad
+        inx
+        cpx #4
+        beq .kopen
+        lda fireW
+        and #$CF
+        sta tPF0
+        txa
+        asl
+        asl
+        asl
+        asl
+        ora tPF0
+        sta fireW-128
+        lda #1
+        rts
+.kbad   lda #38                 ; A SHUT DOOR
+        sta sayQ
+        lda #20
+        sta sndT
+        lda #6
+        sta sndC
+        lda #31
+        sta sndF
+        bne .kclr
+.kopen  lda wire
+        ora #$10
+        sta wire-128
+        lda #39                 ; THE OFFICE
+        sta sayQ
+        lda #40
+        sta sndT
+        lda #12
+        sta sndC
+        lda #14
+        sta sndF
+.kclr   lda fireW
+        and #$CF
+        sta fireW-128
+        lda #1
+        rts
+KeyPat: .byte 1,0,0,1
 
         STUB 7

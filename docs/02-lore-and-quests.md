@@ -237,7 +237,17 @@ There is no car and there are no people below.
 Kiln Row have doors too, each opened by its own district's clue, and the
 passage is seven rooms with a ladder under each. So the passage is the
 short cut between districts, for a firm that has heard all four. Its two
-ends are still caved in. Next step: the key and the office.
+ends are still caved in.
+
+**Step four built 2026-12-14: the key and the office.** The office is
+beyond the passage's east end. The door sounds nothing: the van against it
+makes the button a telegraph key. The key is not the firm's name spelled in
+Morse but the name itself and its mirror image: dot, dash, dash, dot. The
+wire on the roof of every room below is drawn as exactly that, so the game
+does show the key, to anyone who has read `THE KEY IS` / `A RHYTHM` and
+looks up. The comics and the hints book can still say it outright. The
+book is carried as a saved bit, not as a parcel, so jobs go on. Next step:
+the three endings.
 
 **Cost:** the largest piece. Tunnel rooms and the notebook screen fit in
 the two empty banks. Saving grows by three or four bytes. Several

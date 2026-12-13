@@ -404,7 +404,7 @@ CLUE0 = len(MESSAGES)
 assert CLUE0 == 20, "the game expects the clues to start at message 20"
 for _, a, b in CLUES:
     MESSAGES += [a, b]
-MESSAGES += ["THE OLD WIRE", "CAVED IN"]         # 36 and 37
+MESSAGES += ["THE OLD WIRE", "CAVED IN", "A SHUT DOOR", "THE OFFICE", "THE COPYBOOK"]    # 36 to 40
 
 # Forty addresses, ten to a district. Eight letters at most.
 NAMES = [
