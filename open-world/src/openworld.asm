@@ -59,7 +59,8 @@ bumps   = RR+66         ; cars and people bumped this shift, two decimal digits
 heat    = RR+67         ; the police: low four bits how closely Hale watches, high four the fines
 rival   = RR+68         ; high four bits: the shifts that beat Pronto. Low four: Mr Finch's trust
 shifts  = RR+69         ; shifts worked, two decimal digits
-best    = RR+70         ; the best shift's pay, four decimal digits
+clues   = RR+70         ; the old wire: a bit for each of eight things customers have said
+wire    = RR+71         ; and how far the search has got; not used yet
 
         seg.u vars
         org $80
@@ -594,7 +595,8 @@ AfterTown:
         jmp Late                ; and back to LateDone: a jump, to spare the stack
 LateDone:
         jsr NextJob
-        jsr Compose
+        ldx #6                  ; the line's letters are made in bank 6
+        jsr Far6
         jmp Overscan
 TOVER   = 33                    ; set by measuring
 
@@ -1440,7 +1442,7 @@ JobDone:
         adc #1
         sta delD-128
         cld
-        ldx #6                  ; PAID, for two seconds, then the next job
+        ldx tPF0                ; PAID, or what the customer said: bank 6 chose
         jsr Say
         lda #120
         sta msgT
@@ -1656,7 +1658,18 @@ Late:
         beq .nomsg
         dec msgT
         bne .nomsg
-        jsr SayJob
+        lda msgId               ; the first half of something a customer
+        cmp #20                 ; said: now the second half
+        bcc .sj
+        lsr
+        bcs .sj
+        ldx msgId
+        inx
+        jsr Say
+        lda #120
+        sta msgT
+        bne .nomsg
+.sj     jsr SayJob
 .nomsg  jsr Clock
         jsr Weather
         jsr TimeOfDay
@@ -1837,40 +1850,6 @@ ResetCross:
 
 ; Make one byte across of the text line, two letters, if the line has
 ; changed. One a frame, so a new line takes six frames to appear.
-Compose:
-        ldx txtCol
-        cpx #6
-        bcs .cdone
-        txa
-        asl
-        tay
-        lda msgR,y              ; the two letters' places in Glyph
-        sta tPF0
-        lda msgR+1,y
-        sta tPF1
-        lda #5
-        sta tPF2
-        lda ColBase,x
-        tax
-.crow   ldy tPF1
-        lda Glyph,y
-        lsr
-        lsr
-        lsr
-        lsr
-        sta tCol                ; a spare byte: the picture is not using it now
-        ldy tPF0
-        lda Glyph,y
-        ora tCol
-        sta txt,x
-        inc tPF0
-        inc tPF1
-        inx
-        dec tPF2
-        bne .crow
-        inc txtCol
-.cdone  rts
-
 ; Show message X. Message 0 has the cash written in, 6 the pay, and 8 and 9
 ; the address's name.
 Say:    stx msgId
@@ -2042,7 +2021,6 @@ CarDX:  .byte 1,$FF,$FF,1
 CarBack: .byte $F8,8,8,$F8
 CarY:   .byte 50,42,42,50
 CrossX: .byte 56,100,120,64       ; where the third person crosses
-ColBase: .byte 0,5,10,15,20,25
 Times5: .byte 0,5,10,15,20,25,30,35,40,45
 Times6: .byte 0,6,12,18,24,30
 ; A room's three blocks on the map: which of its row's six bytes, and which
@@ -2248,18 +2226,6 @@ EndShift:
         adc #$10
         sta rival-128
 .pwon
-        lda cash                ; was it the best yet?
-        cmp best
-        bcc .nbest
-        bne .best
-        lda cash+1
-        cmp best+1
-        bcc .nbest
-.best   lda cash
-        sta best-128
-        lda cash+1
-        sta best+1-128
-.nbest
         lda ppay                ; FInit and the save leave these alone
         pha
         lda ppay+1
@@ -2414,7 +2380,7 @@ Save:   jsr KStart
         jsr KPut
         lda #$44                ; two bytes to know our own save by
         jsr KPut
-        lda #$28
+        lda #$29
         jsr KPut
         ldy #0
         sty tPF2                ; the bytes added up, to check them by
@@ -2427,7 +2393,7 @@ Save:   jsr KStart
         iny
         cpy #SAVEN
         bne .sv
-        ldy #0                  ; then the shifts worked and the best shift
+        ldy #0                  ; then Pronto and Finch, the shifts worked, and the old wire
 .sv2    lda rival,y
         clc
         adc tPF2
@@ -2458,7 +2424,7 @@ Load:   jsr KStart
         bne .lbad
         clc
         jsr KGet
-        cmp #$28
+        cmp #$29
         bne .lbad
         ldy #0
         sty tCol
@@ -2489,8 +2455,8 @@ Load:   jsr KStart
         lda #0
         sta rival-128
         sta shifts-128
-        sta best-128
-        sta best+1-128
+        sta clues-128
+        sta wire-128
         jmp KStop
 .lbad   sec
         jsr KGet
@@ -3202,7 +3168,7 @@ FPos:   clc
 ; for the rooms found and for the address's room, found or not. One row of
 ; the town is worked out each frame, so the lines take a tenth of a second
 ; to appear.
-Six:    dex                     ; bank 1 asks for one of six things
+Six:    dex                     ; bank 1 asks for one of seven things
         bmi .roads
         bne .six2
         jmp Bump6
@@ -3215,7 +3181,10 @@ Six:    dex                     ; bank 1 asks for one of six things
 .six4   dex
         bne .six5
         jmp FinchGet
-.six5   jmp FinchDrop
+.six5   dex
+        bne .six6
+        jmp FinchDrop
+.six6   jmp Compose6
 .roads  lda SWCHA
         and #$F0
         ldx lrow
@@ -3382,6 +3351,45 @@ Notice: lda optGame
         rts
 
         subroutine
+; Make one byte across of the text line each frame, from its letters.
+Compose6:
+        ldx txtCol
+        cpx #6
+        bcs .cdone
+        txa
+        asl
+        tay
+        lda msgR,y              ; the two letters' places in Glyph
+        sta tPF0
+        lda msgR+1,y
+        sta tPF1
+        lda #5
+        sta tPF2
+        lda ColBase,x
+        tax
+.crow   ldy tPF1
+        lda LGlyph,y
+        lsr
+        lsr
+        lsr
+        lsr
+        sta tCol                ; a spare byte: the picture is not using it now
+        ldy tPF0
+        lda LGlyph,y
+        ora tCol
+        sta txt,x
+        inc tPF0
+        inc tPF1
+        inx
+        dec tPF2
+        bne .crow
+        inc txtCol
+.cdone  rts
+
+ColBase: .byte 0,5,10,15,20,25
+LBit8:  .byte 1,2,4,8,16,32,64,128
+
+        subroutine
 ; Whose car is on the road. Sergeant Hale's when he is watching: blue and
 ; white by turns. Pronto's red van when the clock to collect is short and
 ; this is the address's room: the rival is nearly there. Otherwise a car
@@ -3474,7 +3482,32 @@ FinchGet:
         jmp Notice
 .fgset  sta fireW-128
 .fgx    rts
+; A delivery. First, the old wire: eight customers each know a line of the
+; story, and tell it the first time the firm delivers to them, once it is
+; more than a trainee's firm. The line under the picture shows it in place
+; of PAID. Then Mr Finch's part.
 FinchDrop:
+        ldx #7
+.cl     lda ClueAt,x
+        cmp tgt
+        beq .chit
+        dex
+        bpl .cl
+.cnone  lda #6                  ; PAID
+        bne .cput
+.chit   lda own
+        and #$3E
+        beq .cnone
+        lda clues
+        and LBit8,x
+        bne .cnone              ; heard before
+        lda clues
+        ora LBit8,x
+        sta clues-128
+        txa
+        asl
+        adc #20                 ; the clue's first half
+.cput   sta tPF0
         bit fireW
         bvc .fgx
         lda job                 ; the last of them: none aboard after this

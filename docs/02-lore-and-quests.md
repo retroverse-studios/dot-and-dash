@@ -89,7 +89,7 @@ right.
 | Page | Lines |
 | --- | --- |
 | **The shift** | The job in hand and its address. Jobs done and lost this shift. Pay this shift. Bumps. Fines paid |
-| **The firm** | The bank. Rank. Vehicles owned. Districts open. Shifts worked. Best shift's pay. Parcels delivered in all |
+| **The firm** | The bank. Rank. Vehicles owned. Districts open. Shifts worked. (Best shift's pay was built, then dropped for the old wire's memory.) Parcels delivered in all |
 | **The notebook** | A line for each quest found, and nothing for those not yet found: `HALE: WARNED`, `PRONTO: 3-1`, `FINCH: TRUSTS`, `OLD WIRE 4/10`. Fire on the old wire shows the clues heard, word for word |
 
 The end of a shift shows the first page as its report card, then the rank.
@@ -208,6 +208,25 @@ has three addresses that will take it:
 
 After any ending the game goes on. The shifts never stop; the town is just
 different.
+
+**Step one built 2026-12-14: the clues.** Eight addresses, not ten, two in
+each district, each line in two halves:
+
+| Where | The line |
+| --- | --- |
+| `LIBRARY` | `DOT KEPT A` / `COPY OF ALL` |
+| `MARKET` | `A DOOR UNDER` / `THE CHAPEL` |
+| `CUSTOMS` | `FOUR DOORS` / `ONE KEY` |
+| `ROPEWALK` | `A DOOR BY` / `THE ICEHOUSE` |
+| `GASWORKS` | `A DOOR IN` / `KILN ROW` |
+| `PRINTERS` | `THE PAYROLL` / `WENT BELOW` |
+| `STATION` | `THE KEY IS` / `A RHYTHM` |
+| `MANOR` | `A DOOR IN` / `THE ORCHARD` |
+
+"Enough rank" is owning anything beyond the first van and Old Town. The
+notebook is in the ledger, not at the depot. The doors will be at the four
+places the lines name: `CHAPEL`, `ICEHOUSE`, `KILN ROW`, `ORCHARD`. Next
+step: one door and a short tunnel.
 
 **Cost:** the largest piece. Tunnel rooms and the notebook screen fit in
 the two empty banks. Saving grows by three or four bytes. Several

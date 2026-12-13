@@ -389,6 +389,21 @@ ORDER = list(FONT)
 MESSAGES = ["CASH    0000", "CITY LIMITS"] + [name for name, _ in DISTRICTS] + \
            ["PAID      00", "TOO LATE", "GET         ", " TO         ", "LAST JOB",
             "MIDDAY", "DUSK", "NIGHT", "RAIN", "RAIN STOPS", "HALE WATCHES", "PULL OVER", "PRONTO FIRST", "PLAIN PARCEL"]
+# The old wire: eight customers each know a line of the story, in two halves.
+CLUES = [
+    ("LIBRARY", "DOT KEPT A", "COPY OF ALL"),
+    ("MARKET", "A DOOR UNDER", "THE CHAPEL"),
+    ("CUSTOMS", "FOUR DOORS", "ONE KEY"),
+    ("ROPEWALK", "A DOOR BY", "THE ICEHOUSE"),
+    ("GASWORKS", "A DOOR IN", "KILN ROW"),
+    ("PRINTERS", "THE PAYROLL", "WENT BELOW"),
+    ("STATION", "THE KEY IS", "A RHYTHM"),
+    ("MANOR", "A DOOR IN", "THE ORCHARD"),
+]
+CLUE0 = len(MESSAGES)
+assert CLUE0 == 20, "the game expects the clues to start at message 20"
+for _, a, b in CLUES:
+    MESSAGES += [a, b]
 
 # Forty addresses, ten to a district. Eight letters at most.
 NAMES = [
@@ -473,6 +488,7 @@ LEDGER = [
     ("NOTE", "NOTEBOOK"), ("HALE", "HALE   QUIET"), ("", "HALE WATCHES"), ("BLANK", ""),
     ("RIVAL", "RIVAL PRONTO"), ("WINS", "BEATEN    00"),
     ("FINCH", "FINCH   NODS"), ("", "FINCH TRUSTS"),
+    ("WIRE", "OLD WIRE 0/8"),
 ]
 NAME = "DOT & DASH"
 AMP = "010 101 010 101 011"
@@ -588,11 +604,8 @@ def main(build_dir):
     open(os.path.join(build_dir, "lists.inc"), "w").write("\n".join(out) + "\n")
 
     out = ["; Made by tools/make_town.py. Do not edit.",
-           "; Letters: five rows each, bottom row first, in the top three bits."]
-    for i, ch in enumerate(ORDER):
-        rows = FONT[ch].split()[::-1]
-        out.append(("Glyph   " if i == 0 else "        ") + ".byte " +
-                   ",".join("$%02X" % (int(r, 2) << 5) for r in rows) + "  ; " + ch)
+           "; The letters' pictures are in bank 6 (six.inc). A message's letters are",
+           "; places in that table: five times the letter's number."]
     out.append("DIGIT0  = %d" % (ORDER.index("0") * 5))
     front(build_dir)
     assert not any(link[50:]), "a road leaves the bottom of the town"
@@ -602,6 +615,9 @@ def main(build_dir):
     six += table("RAddrCol", [a[1] % ACROSS for a in addr])
     six += table("RAddrRow", [a[1] // ACROSS for a in addr])
     six += table("RAdRoom", [a[1] for a in addr])
+    names_at = [a[0] for a in addr]
+    six += table("ClueAt", [names_at.index(c[0]) for c in CLUES])
+    ledger = LEDGER + [("CLUE" if (k, n) == (0, 0) else "", part) for k, c in enumerate(CLUES) for n, part in enumerate(c[1:])]
     pier = [k for k, a in enumerate(addr) if a[0] == "PIER 3"][0]
     six.append("PIER3   = %d" % pier)
     six.append("PIER3R  = %d" % addr[pier][1])
@@ -611,14 +627,14 @@ def main(build_dir):
             six.append(("%-8s" % (label if i == 0 else "")) + ".byte " +
                        ",".join("$%02X" % (int(r, 2) << shift) for r in rows) + "  ; " + ch)
     six.append("LDIG0   = %d" % (ORDER.index("0") * 5))
-    for i, (name, m) in enumerate(LEDGER):
+    for i, (name, m) in enumerate(ledger):
         if name:
             six.append("L_%s = %d" % (name, i))
         assert len(m) <= 12, m
         m = m if len(m) == 12 else m.center(12)
         six.append("LStr%-2d  .byte %s  ; %s" % (i, ",".join(str(ORDER.index(c) * 5) for c in m), m))
-    six.append("LStrLo  .byte " + ",".join("<LStr%d" % i for i in range(len(LEDGER))))
-    six.append("LStrHi  .byte " + ",".join(">LStr%d" % i for i in range(len(LEDGER))))
+    six.append("LStrLo  .byte " + ",".join("<LStr%d" % i for i in range(len(ledger))))
+    six.append("LStrHi  .byte " + ",".join(">LStr%d" % i for i in range(len(ledger))))
     open(os.path.join(build_dir, "six.inc"), "w").write("\n".join(six) + "\n")
     msgs = ["; Messages: 12 letters each, as places in Glyph."]
     for i, m in enumerate(MESSAGES):
