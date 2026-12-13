@@ -404,6 +404,7 @@ CLUE0 = len(MESSAGES)
 assert CLUE0 == 20, "the game expects the clues to start at message 20"
 for _, a, b in CLUES:
     MESSAGES += [a, b]
+MESSAGES += ["THE OLD WIRE", "CAVED IN"]         # 36 and 37
 
 # Forty addresses, ten to a district. Eight letters at most.
 NAMES = [
@@ -618,6 +619,11 @@ def main(build_dir):
     names_at = [a[0] for a in addr]
     six += table("ClueAt", [names_at.index(c[0]) for c in CLUES])
     ledger = LEDGER + [("CLUE" if (k, n) == (0, 0) else "", part) for k, c in enumerate(CLUES) for n, part in enumerate(c[1:])]
+    door = addr[names_at.index("CHAPEL")]
+    assert tuple(door[1:4]) == (3, 12, 29), "the chapel has moved: work out SURFX and SURFY in openworld.asm again"
+    six += ["; The first door of the old wire: where the chapel's address stands.",
+            "DOORR   = %d" % door[1], "DOORC   = %d" % (door[1] % ACROSS), "DOORW   = %d" % (door[1] // ACROSS),
+            "DOORX   = %d" % door[2], "DOORY   = %d" % door[3]]
     pier = [k for k, a in enumerate(addr) if a[0] == "PIER 3"][0]
     six.append("PIER3   = %d" % pier)
     six.append("PIER3R  = %d" % addr[pier][1])

@@ -32,6 +32,10 @@ build/testcycle.bin: src/openworld.asm src/ledger.asm build/town.inc
 build/testrich.bin: src/openworld.asm src/ledger.asm build/town.inc
 	dasm src/openworld.asm -Ibuild -Isrc -I$(DASM_INC) -f3 -v0 -DTESTRICH=1 -DTESTJOB=1 -o$@ -sbuild/testrich.sym
 
+# Every clue heard, so the chapel's door is open from the start.
+build/testwire.bin: src/openworld.asm src/ledger.asm build/town.inc
+	dasm src/openworld.asm -Ibuild -Isrc -I$(DASM_INC) -f3 -v0 -DTESTWIRE=1 -o$@ -sbuild/testwire.sym
+
 run: $(ROM)
 	stella -rc SAVEKEY $(ROM)
 

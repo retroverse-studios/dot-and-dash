@@ -225,8 +225,14 @@ each district, each line in two halves:
 
 "Enough rank" is owning anything beyond the first van and Old Town. The
 notebook is in the ledger, not at the depot. The doors will be at the four
-places the lines name: `CHAPEL`, `ICEHOUSE`, `KILN ROW`, `ORCHARD`. Next
-step: one door and a short tunnel.
+places the lines name: `CHAPEL`, `ICEHOUSE`, `KILN ROW`, `ORCHARD`.
+
+**Step two built 2026-12-14: one door and a passage.** The chapel's door
+opens on the market's clue. It is a block at the chapel's address, not a
+manhole in a side street. Below is a passage of four rooms running east,
+caved in at both ends, with the wire on its roof and a ladder back up.
+There is no car and there are no people below. Next step: the other three
+doors, and the passage carried on to join them.
 
 **Cost:** the largest piece. Tunnel rooms and the notebook screen fit in
 the two empty banks. Saving grows by three or four bytes. Several

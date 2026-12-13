@@ -60,7 +60,7 @@ heat    = RR+67         ; the police: low four bits how closely Hale watches, hi
 rival   = RR+68         ; high four bits: the shifts that beat Pronto. Low four: Mr Finch's trust
 shifts  = RR+69         ; shifts worked, two decimal digits
 clues   = RR+70         ; the old wire: a bit for each of eight things customers have said
-wire    = RR+71         ; and how far the search has got; not used yet
+wire    = RR+71         ; bit 0: the van has just come up a door, which stays shut until it leaves the room
 
         seg.u vars
         org $80
@@ -226,7 +226,8 @@ ToLedger  = $FF8C
         mac INROOM
         ldx tgt
         ifconst TESTJOB
-        lda #0
+        lda room                ; any room of the town, but not below it
+        and #$40
         else
         lda AddrRoom,x
         cmp room
@@ -243,6 +244,18 @@ ToLedger  = $FF8C
 ; ===================================================================== bank 0
         BANK 0
         include "colours.inc"
+; Below the town: rock, the old wire in copper along the roof of the
+; passage, and a white ladder. Looked up by step, 8 to 87, from the bottom.
+        align 256
+TunData:
+        repeat 4
+        .byte $04,$04,$04,$04,$02,$02,$02,$02
+        repend
+        ds 16,$02               ; where the unseen car runs: one colour
+        ds 20,$0E               ; the passage: nothing is drawn but the ladder
+        ds 4,$26                ; the wire
+        .byte $02,$02,$02,$02,$04,$04,$04,$04
+TunCol  = TunData-8
 
         align 256
 ; Each step works out what to show, then shows it at the start of a line, so
@@ -668,6 +681,10 @@ Start:
 .cm     sta mapW,x
         dex
         bpl .cm
+        ifconst TESTWIRE
+        lda #$FF                ; a test build: every clue heard
+        sta clues-128
+        endif
         ifconst TESTFULL
         ldx #35                 ; a test build: every room found
 .cf     lda #$70
@@ -771,14 +788,19 @@ Frame:
         sta mapUp
         sta msgT
         jsr Unblink
-        ldx room                ; the map used the room's memory: fetch
-        lda RoomLo,x            ; the room again
+        bit room                ; the map used the room's memory: fetch
+        bvc .rtown              ; the room again, or make it if it is below
+        ldx #9
+        jsr Far6
+        jmp .rdone
+.rtown  ldx room
+        lda RoomLo,x
         sta ptr
         lda RoomHi,x
         sta ptr+1
         ldy #59
         jsr CopyRoom
-        lda #0
+.rdone  lda #0
         sta sayQ
         lda #1                  ; the job's line comes back next frame:
         sta msgT                ; there is no time left in this one
@@ -796,12 +818,15 @@ Bump:   ldx #1
         bpl .nowall
         jmp .wall
 .nowall bvs .ball
+        ifconst TESTWIRE
+        jmp .clean              ; a test build: cars and people are not felt
+        endif
         lda wet                 ; in the rain the missiles are raindrops
         bne .nomis
         bit CXM0P
-        bvs .ped
+        bvs .ped2
         bit CXM1P
-        bmi .ped
+        bmi .ped2
 .nomis  bit CXPPMM
         bmi .carhit
         jmp .clean
@@ -833,7 +858,14 @@ Bump:   ldx #1
         jsr JobDone
         jmp .pdone              ; that takes the frame's time: no driving,
                                 ; and the people wait
-.ped    lda stun                ; the van gives way: it cannot move while
+.ped    lda pedDir              ; a door or a ladder: bank 6 moves the van
+        bne .ped2               ; down or up, and the new room is fetched
+        ldx #8
+        jsr Far6
+        jsr NewRoom
+        jsr Commit
+        jmp .pdone
+.ped2   lda stun                ; the van gives way: it cannot move while
         bne .still              ; it touches a person
         lda #10
         sta sndT
@@ -967,6 +999,9 @@ Bump:   ldx #1
         lda vanX
         cmp #1
         bne .mv
+        lda room                ; the passage's end
+        cmp #TUN0
+        beq .limL
         lda rx
         beq .limL
         dec rx
@@ -982,6 +1017,9 @@ Bump:   ldx #1
         lda vanX
         cmp #151
         bne .mv
+        lda room
+        cmp #TUNZ
+        beq .limR
         lda rx
         cmp #9
         beq .limR
@@ -992,14 +1030,19 @@ Bump:   ldx #1
         jmp .entered
 .limR   dec vanX
 .limit  lda #120                ; the edge of town: the road goes on, the
-        sta msgT                ; van does not
-        lda msgId
-        cmp #1
-        beq .moved
+        sta msgT                ; van does not. Below, the roof has fallen
         ldx #1
+        bit room
+        bvc .lim1
+        ldx #37                 ; CAVED IN
+.lim1   cpx msgId
+        beq .moved
         jsr Say
         jmp .moved
 .entered
+        lda wire                ; a door the van came up by opens again
+        and #$FE
+        sta wire-128
         jsr NewRoom
         jsr Commit
         lda #1                  ; the car waits a frame too
@@ -1013,6 +1056,18 @@ Bump:   ldx #1
         lda #8
         sta carWait
 .nowait
+        bit room                ; below the town there are no people, and
+        bvs .door               ; the ball is the ladder; in the chapel's
+        lda room                ; room it is the door, which the third
+        cmp #DOORR              ; person gives way to. Bank 6 places it.
+        bne .people
+        ldx #7
+        jsr Far6
+        jmp .people
+.door   ldx #7
+        jsr Far6
+        jmp .pdone
+.people
 ; People. Two walk the pavements of the main road, one each way, and the
 ; third crosses it and comes back.
         lda frame               ; the pair of people, or drops, shown this frame
@@ -1124,6 +1179,15 @@ Bump:   ldx #1
         sta colp+1
         lda SkyCol,x
 .sky    sta bgCol
+        bit room                ; below the town: its own colours
+        bvc .ctown
+        lda #<TunCol
+        sta colp
+        lda #>TunCol
+        sta colp+1
+        lda #0
+        sta bgCol
+.ctown
 
 ; The van's picture for its facing, placed so that step Y reads the right row.
         lda own                 ; four times the vehicle, and its facing
@@ -1177,7 +1241,9 @@ Bump:   ldx #1
         lda #$1E                ; a yellow van
         sta COLUP0
         INROOM                  ; mirror the playfield. The ball is 8 dots
-        beq .wide               ; wide as an address and 2 as a person
+        beq .wide               ; wide as an address or a door and 2 as a
+        lda pedDir              ; person. A door does not walk.
+        beq .wide
         lda #$11
         .byte $2C
 .wide   lda #$31
@@ -1661,6 +1727,8 @@ Late:
         lda msgId               ; the first half of something a customer
         cmp #20                 ; said: now the second half
         bcc .sj
+        cmp #36
+        bcs .sj
         lsr
         bcs .sj
         ldx msgId
@@ -1968,7 +2036,11 @@ NewRoom:
         lda #0
         sta carWait
 
-        ldx room
+        bit room                ; below the town: bank 6 makes the room
+        bvc .ntown
+        ldx #9
+        jmp Far6
+.ntown  ldx room
         lda RoomLo,x
         sta ptr
         lda RoomHi,x
@@ -3168,7 +3240,7 @@ FPos:   clc
 ; for the rooms found and for the address's room, found or not. One row of
 ; the town is worked out each frame, so the lines take a tenth of a second
 ; to appear.
-Six:    dex                     ; bank 1 asks for one of seven things
+Six:    dex                     ; bank 1 asks for one of ten things
         bmi .roads
         bne .six2
         jmp Bump6
@@ -3184,7 +3256,16 @@ Six:    dex                     ; bank 1 asks for one of seven things
 .six5   dex
         bne .six6
         jmp FinchDrop
-.six6   jmp Compose6
+.six6   dex
+        bne .six7
+        jmp Compose6
+.six7   dex
+        bne .six8
+        jmp DoorBall
+.six8   dex
+        bne .six9
+        jmp UseDoor
+.six9   jmp TunRoom
 .roads  lda SWCHA
         and #$F0
         ldx lrow
@@ -3390,13 +3471,123 @@ ColBase: .byte 0,5,10,15,20,25
 LBit8:  .byte 1,2,4,8,16,32,64,128
 
         subroutine
+; The old wire's doors. One so far: under the chapel, open once the market
+; has said so. Below it, a passage of four rooms with the wire along its
+; roof; rooms below the town are numbered from 64.
+TUN0    = 64
+TUNZ    = 67
+LADX    = 76                    ; the ladder, in the first room below
+LADY    = 64
+SURFX   = 23                    ; where the van comes up, by the chapel,
+SURFY   = 23                    ; facing left: a place clear of the walls
+SURFF   = 2                     ; for all three vehicles
+
+; Each frame in the chapel's room or below: the ball is the door, the
+; ladder, or nothing.
+DoorBall:
+        lda #0
+        sta pedDir
+        bit room
+        bvs .dbt
+        lda clues
+        and #2
+        beq .dbh
+        lda wire
+        lsr
+        bcs .dbh
+        lda #DOORX
+        sta ballX
+        lda #DOORY
+        sta ballY
+        rts
+.dbt    lda room
+        cmp #TUN0
+        bne .dbh
+        lda #LADX
+        sta ballX
+        lda #LADY
+        sta ballY
+        rts
+.dbh    lda #$FF
+        sta ballY
+        rts
+
+; The van has driven onto the door, or the ladder.
+UseDoor:
+        bit room
+        bvs .up
+        lda #TUN0
+        sta room
+        lda #100
+        sta vanX
+        lda #60
+        sta vanY
+        lda #36                 ; THE OLD WIRE
+        sta sayQ
+        bne .dsnd
+.up     lda #DOORR
+        sta room
+        lda #DOORC
+        sta rx
+        lda #DOORW
+        sta ry
+        lda #SURFX
+        sta vanX
+        lda #SURFY
+        sta vanY
+        lda #SURFF
+        sta vanF
+        lda wire                ; shut until the van leaves the room
+        ora #1
+        sta wire-128
+.dsnd   lda #20
+        sta sndT
+        lda #6
+        sta sndC
+        lda #12
+        sta sndF
+        rts
+
+; A room below the town: rock above and below, the passage between, and
+; the wire as dots and dashes along its roof. No people.
+TunRoom:
+        ldy #19
+.tr     lda #$FF
+        cpy #8
+        bcs .trw
+        cpy #3
+        bcs .tro
+        cpy #2
+        bne .trw
+        lda #$EE
+        .byte $2C
+.tro    lda #0
+.trw    sta RW,y
+        sta RW+20,y
+        sta RW+40,y
+        dey
+        bpl .tr
+        lda #$FF
+        sta wY
+        sta wY+1
+        sta wY+2
+        sta wY+3
+        sta ballY
+        rts
+
+        subroutine
 ; Whose car is on the road. Sergeant Hale's when he is watching: blue and
 ; white by turns. Pronto's red van when the clock to collect is short and
 ; this is the address's room: the rival is nearly there. Otherwise a car
 ; in one of four colours.
 PRONTOT = 8
 CarLook:
-        lda heat
+        bit room                ; below the town the car is still there, in
+        bvc .cl0                ; the rock and the rock's colour: unseen
+        lda #$02
+        sta COLUP1
+        rts
+.cl0    lda heat
         and #$0F
         cmp #HALE
         bcc .nothale
