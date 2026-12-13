@@ -17,6 +17,8 @@ A courier game for the **Atari 2600**. You drive the firm's van round a town of 
 | --- | --- |
 | [`BRIEF.md`](BRIEF.md) | The idea, what is settled and why, and what the 2600 can draw |
 | [`docs/01-spec.md`](docs/01-spec.md) | Draft specification for the open-world game. Not agreed |
+| [`docs/02-lore-and-quests.md`](docs/02-lore-and-quests.md) | The town's history and a draft of the quests for the open-world game. None is built |
+| [`model/README.md`](model/README.md) | The van as a model to print in 3D: an STL file and its OpenSCAD source |
 | [`arcade/README.md`](arcade/README.md) | The arcade game: how to build, play and check it |
 | [`look-test/README.md`](look-test/README.md) | The first test ROM, kept as it was when the look was judged |
 | [`text-test/README.md`](text-test/README.md) | Test ROM 1 for the open-world game: twelve letters under the town |

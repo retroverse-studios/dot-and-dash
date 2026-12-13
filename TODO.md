@@ -5,7 +5,7 @@ Asked for by Michael on 2026-12-12, beyond the games themselves.
 ## For the arcade game
 
 - [x] A manual for the arcade game, written as the firm's handbook for new drivers: `site/manual.html`, 2026-12-12. It prints as an A5 booklet.
-- [ ] A second manual for the open-world game, when that game exists. One manual for each game (Michael, 2026-12-12).
+- [x] A second manual for the open-world game: `site/handbook-2.html`, 2026-12-13. One manual for each game (Michael, 2026-12-12).
 - [ ] Pictures for the manual in the painting's style: the van, a driver, the townspeople.
 - [ ] Box art, front and back.
 - [ ] A cartridge label.
@@ -16,7 +16,7 @@ Asked for by Michael on 2026-12-12, beyond the games themselves.
 
 ## For both games
 
-- [ ] A model of the courier's van to print in 3D, as an STL file, with DOT & DASH on its side.
+- [x] A model of the courier's van to print in 3D, as an STL file, with DOT & DASH on its side: `model/`, 2026-12-13. First version, not yet printed.
 - [x] The landing page's own address: dot-and-dash.retroverse.studio, since 2026-12-12.
 
 ## For the open-world game

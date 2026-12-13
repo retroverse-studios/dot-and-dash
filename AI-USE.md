@@ -14,6 +14,7 @@ Some people in the Atari 2600 scene would rather not play or support games made 
 - **Pictures.** The rooms, the van, the car and the title's letters were drawn as text and numbers by a model. The painting at the top of the web page was made by a generative image model run on my own machine. [`art/README.md`](art/README.md) has the prompt.
 - **Sound.** Chose the few sound effects' numbers. No one has judged them by ear except me in play.
 - **Site and manual.** Built the web page in [`site/`](site/) and wrote the arcade game's manual, [`site/manual.html`](site/manual.html), and the open-world game's, [`site/handbook-2.html`](site/handbook-2.html).
+- **The van model.** Wrote the 3D model of the van in [`model/`](model/) as an OpenSCAD file and built the STL from it. It has been looked at as pictures and has not been printed.
 
 More than one model may be used as the work goes on.
 
