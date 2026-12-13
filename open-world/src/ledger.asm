@@ -79,10 +79,10 @@ Ledger: lda #0
 ; What each row of each page says, and which number it shows.
 LRowStr: .byte L_SHIFT,L_DELIV,L_LOST,L_PAY,L_BUMPS,L_FINES,L_MINS,L_CASH
         .byte L_FIRM,L_BANK,L_RANK,L_SHIFTS,L_BEST,L_VEH,L_DIST,L_CASH
-        .byte L_NOTE,L_HALE,L_RIVAL,L_WINS,L_BLANK,L_BLANK,L_BLANK,L_CASH
+        .byte L_NOTE,L_HALE,L_RIVAL,L_WINS,L_FINCH,L_BLANK,L_BLANK,L_CASH
 LRowNum: .byte 0,1,2,3,4,5,6,3
         .byte 0,7,8,9,10,11,12,3
-        .byte 0,13,0,14,0,0,0,3
+        .byte 0,13,0,14,15,0,0,3
 ; Where each number is kept, and whether it has four digits.
 K_MINS  = 6
 K_RANK  = 8
@@ -91,9 +91,10 @@ K_DIST  = 12
 K_FINES = 5
 K_HALE  = 13
 K_WINS  = 14
-LSrcLo: .byte 0,<delD,<lostD,<cash,<bumps,<heat,<(shift+1),<total,<own,<shifts,<best,<own,<own,<heat,<rival
-LSrcHi: .byte 0,>delD,>lostD,>cash,>bumps,>heat,>(shift+1),>total,>own,>shifts,>best,>own,>own,>heat,>rival
-LWide:  .byte 0,0,0,1,0,0,0,1,0,0,1,0,0,0,0
+K_FINCH = 15
+LSrcLo: .byte 0,<delD,<lostD,<cash,<bumps,<heat,<(shift+1),<total,<own,<shifts,<best,<own,<own,<heat,<rival,<rival
+LSrcHi: .byte 0,>delD,>lostD,>cash,>bumps,>heat,>(shift+1),>total,>own,>shifts,>best,>own,>own,>heat,>rival,>rival
+LWide:  .byte 0,0,0,1,0,0,0,1,0,0,1,0,0,0,0,0
 LRankOf: .byte 0,1,1,2,2,3
 LVehN:  .byte 1,2,2,3
 ; How many bits are set in 0 to 31.
@@ -140,7 +141,19 @@ LRow:   sta WSYNC
         ldy tPF1
         cpy #K_RANK
         beq .rank
-        cpy #K_HALE
+        cpy #K_FINCH
+        bne .nfinch
+        lda rival               ; Mr Finch: not met, met, or trusting
+        and #$0F
+        bne .met
+        lda #L_BLANK
+        sta tPF0
+        jmp .words
+.met    cmp #4
+        bcc .words
+        inc tPF0
+        bne .words
+.nfinch cpy #K_HALE
         bne .words
         lda heat                ; Hale: quiet, or watching
         and #$0F
@@ -177,6 +190,8 @@ LRow:   sta WSYNC
         cpx #K_RANK
         beq .made
         cpx #K_HALE
+        beq .made
+        cpx #K_FINCH
         beq .made
         lda LSrcLo,x
         sta ptr

@@ -155,7 +155,11 @@ reads `PLAIN PARCEL`.
 - The choice has a cost either way: Finch's trust opens one of the four
   doors below, and closes Miss Tapper's.
 
-**Cost:** one byte, a few lines of words. Small. It needs quest 1 first.
+**Built 2026-12-14**, with these differences. Every collection from Pier 3
+is a plain parcel, and with the Docks open one collection in four is sent
+there. The line says `PLAIN PARCEL` once it is aboard, not before. Refusing
+is leaving it until the clock runs out. Trust is a number from 0 to 15,
+shown in the notebook, and nothing uses it yet.
 
 ### 4. The old wire: the long quest
 

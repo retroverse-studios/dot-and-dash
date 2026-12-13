@@ -49,7 +49,7 @@ msgR    = RR+108
 shift   = RR+120        ; frames left of the shift, two bytes
 delD    = RR+122        ; parcels delivered this shift, two decimal digits
 lostD   = RR+123        ; and lost
-fireW   = RR+124        ; the button as it was last frame: bit 7 set, up
+fireW   = RR+124        ; bit 7 set: the button was up last frame. Bit 6: a plain parcel is aboard. Low four bits: the jobs Pronto took this shift
 jobD    = RR+125        ; rooms from where the leg began to its address
 pay     = RR+126        ; the last delivery's pay, two decimal digits
 src     = RR+127        ; the room the parcel was collected in
@@ -57,7 +57,7 @@ src     = RR+127        ; the room the parcel was collected in
 ; town. There are none, and the map no longer looks there.
 bumps   = RR+66         ; cars and people bumped this shift, two decimal digits
 heat    = RR+67         ; the police: low four bits how closely Hale watches, high four the fines
-rival   = RR+68         ; Pronto: low four bits the jobs it took this shift, high four the shifts it was beaten
+rival   = RR+68         ; high four bits: the shifts that beat Pronto. Low four: Mr Finch's trust
 shifts  = RR+69         ; shifts worked, two decimal digits
 best    = RR+70         ; the best shift's pay, four decimal digits
 
@@ -745,11 +745,11 @@ Frame:
         stx leave
 .nosel
         lda INPT4               ; a press of the button opens the map, and
-        and #$80                ; another closes it
-        cmp fireW
-        sta fireW-128
+        eor fireW               ; another closes it
+        and #$80
         beq .nofire
-        tax
+        eor fireW               ; the button's bit turned over, the rest kept
+        sta fireW-128
         bmi .nofire             ; the button was let go
         lda mapUp
         bne .shut
@@ -829,7 +829,8 @@ Bump:   ldx #1
         INROOM
         bne .ped
         jsr JobDone
-        jmp .clean
+        jmp .pdone              ; that takes the frame's time: no driving,
+                                ; and the people wait
 .ped    lda stun                ; the van gives way: it cannot move while
         bne .still              ; it touches a person
         lda #10
@@ -1422,6 +1423,8 @@ JobDone:
         sta ballY
         lda job
         bne .deliv
+        ldx #4                  ; was it one of Mr Finch's? Bank 6
+        jsr Far6
         lda #1
         sta pend
         lda #10
@@ -1429,6 +1432,8 @@ JobDone:
 .deliv  ldx tgt
         ldy AddrRoom,x
         jsr FarPay
+        ldx #5                  ; Mr Finch pays double: bank 6
+        jsr Far6
         sed
         clc
         lda delD
@@ -1463,9 +1468,11 @@ NextJob:
         cmp #1
         bne .njg
         jsr PickDrop            ; collected: say where it goes, next frame.
-        lda msgId               ; After a lorry's drop PAID stays up first
-        cmp #6
-        beq .njd
+        lda msgId               ; After a lorry's drop PAID stays up first,
+        cmp #6                  ; and so do PLAIN PARCEL and the police's
+        beq .njd                ; lines, which are numbers 16 and up
+        cmp #16
+        bcs .njd
         lda #1
         sta msgT
         jmp .njd
@@ -1550,7 +1557,21 @@ Pick:   sta job
 .list   jsr Dist
         beq .next
         sta jobD-128
-.take   stx tgt
+.take   lda job                 ; with the Docks open, one collection in four
+        bne .tk                 ; is from Pier 3, where Mr Finch does business
+        lda own
+        and #2
+        beq .tk
+        lda rng
+        and #3
+        bne .tk
+        lda room
+        cmp #PIER3R
+        beq .tk
+        ldx #PIER3
+        jsr Dist
+        sta jobD-128
+.tk     stx tgt
         lda jobD                ; the clock: longer for a longer trip
         cmp #9
         bcc .len
@@ -2204,7 +2225,7 @@ EndShift:
         asl
         ora ppay+1
         sta ppay+1
-        lda rival
+        lda fireW
         and #$0F
         tax
         beq .pgot
@@ -2321,9 +2342,6 @@ FOver:  sta WSYNC
         sta fireW-128
         sta bumps-128
         sta heat-128
-        lda rival               ; and Pronto has taken no job
-        and #$F0
-        sta rival-128
         jsr DarkSave            ; what was bought and chosen is kept
         jmp Boot                ; bank 1 starts the shift
 
@@ -3184,14 +3202,20 @@ FPos:   clc
 ; for the rooms found and for the address's room, found or not. One row of
 ; the town is worked out each frame, so the lines take a tenth of a second
 ; to appear.
-Six:    dex                     ; bank 1 asks for one of four things
+Six:    dex                     ; bank 1 asks for one of six things
         bmi .roads
         bne .six2
         jmp Bump6
 .six2   dex
         bne .six3
         jmp CarLook
-.six3   jmp Missed
+.six3   dex
+        bne .six4
+        jmp Missed
+.six4   dex
+        bne .six5
+        jmp FinchGet
+.six5   jmp FinchDrop
 .roads  lda SWCHA
         and #$F0
         ldx lrow
@@ -3307,7 +3331,7 @@ Bump6:  sed
         bcs .b99
         sta bumps-128
 .b99    cld
-        lda optGame
+Notice: lda optGame
         beq .brts
         lda heat
         tax
@@ -3411,15 +3435,81 @@ Missed: lda #6
         adc #1
         sta lostD-128
         cld
+        lda fireW               ; and if it was a plain parcel, it is gone
+        and #$BF
+        sta fireW-128
         rts
-.took   lda rival
+.took   lda fireW
         tax
         and #$0F
         cmp #15
-        beq .trts
+        beq .tfin
         inx
+        stx fireW-128
+.tfin   lda tgt                 ; a plain parcel left waiting: Mr Finch
+        cmp #PIER3              ; thinks the less of the firm
+        bne .trts
+        lda rival
+        tax
+        and #$0F
+        beq .trts
+        dex
         stx rival-128
 .trts   rts
+
+; Mr Finch, at Pier 3. Every parcel collected there is one of his: a plain
+; parcel. Collecting it is noticed by the police. Delivered, it pays double
+; and Mr Finch trusts the firm a little more; and if Sergeant Hale is
+; watching at the time, that is noticed too.
+FinchGet:
+        lda fireW
+        and #$BF
+        ldx tgt
+        cpx #PIER3
+        bne .fgset
+        ora #$40                ; a plain parcel is aboard
+        sta fireW-128
+        lda #19                 ; PLAIN PARCEL
+        sta sayQ
+        jmp Notice
+.fgset  sta fireW-128
+.fgx    rts
+FinchDrop:
+        bit fireW
+        bvc .fgx
+        lda job                 ; the last of them: none aboard after this
+        cmp #1
+        bne .fdpay
+        lda fireW
+        and #$BF
+        sta fireW-128
+.fdpay  sed
+        clc
+        lda cash+1              ; the pay again
+        adc pay
+        sta cash+1
+        lda cash
+        adc #0
+        sta cash
+        clc
+        lda pay                 ; and the line shows both
+        adc pay
+        bcc .fd99
+        lda #$99
+.fd99   sta pay-128
+        cld
+        lda rival
+        tax
+        and #$0F
+        cmp #15
+        beq .fdt
+        inx
+        stx rival-128
+.fdt    lda heat
+        and #$0F
+        cmp #HALE
+        bcc .fgx
+        jmp Notice
 
         subroutine
 ; ------------------------------------------------------------------ the people

@@ -388,7 +388,7 @@ ORDER = list(FONT)
 # Messages 0 and 6 have numbers the game writes in; 8 and 9 take a name.
 MESSAGES = ["CASH    0000", "CITY LIMITS"] + [name for name, _ in DISTRICTS] + \
            ["PAID      00", "TOO LATE", "GET         ", " TO         ", "LAST JOB",
-            "MIDDAY", "DUSK", "NIGHT", "RAIN", "RAIN STOPS", "HALE WATCHES", "PULL OVER", "PRONTO FIRST"]
+            "MIDDAY", "DUSK", "NIGHT", "RAIN", "RAIN STOPS", "HALE WATCHES", "PULL OVER", "PRONTO FIRST", "PLAIN PARCEL"]
 
 # Forty addresses, ten to a district. Eight letters at most.
 NAMES = [
@@ -472,6 +472,7 @@ LEDGER = [
     ("CASH", "CASH    0000"),
     ("NOTE", "NOTEBOOK"), ("HALE", "HALE   QUIET"), ("", "HALE WATCHES"), ("BLANK", ""),
     ("RIVAL", "RIVAL PRONTO"), ("WINS", "BEATEN    00"),
+    ("FINCH", "FINCH   NODS"), ("", "FINCH TRUSTS"),
 ]
 NAME = "DOT & DASH"
 AMP = "010 101 010 101 011"
@@ -601,6 +602,9 @@ def main(build_dir):
     six += table("RAddrCol", [a[1] % ACROSS for a in addr])
     six += table("RAddrRow", [a[1] // ACROSS for a in addr])
     six += table("RAdRoom", [a[1] for a in addr])
+    pier = [k for k, a in enumerate(addr) if a[0] == "PIER 3"][0]
+    six.append("PIER3   = %d" % pier)
+    six.append("PIER3R  = %d" % addr[pier][1])
     for label, shift in (("LGlyph", 5), ("LGlyphR", 1)):
         for i, ch in enumerate(ORDER):
             rows = FONT[ch].split()[::-1]
