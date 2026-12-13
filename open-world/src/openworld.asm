@@ -2175,11 +2175,11 @@ Cold:   sei
 .fc     sta 0,x
         dex
         bne .fc
-        lda #1                  ; NORMAL
-        sta optGame
-        sta optClock
-        sta optWx
-        sta own                 ; Old Town's permit, and the van
+        jsr Defaults
+        bit INPT4               ; the button held at switch-on: start afresh,
+        bpl .nold               ; whatever the SaveKey holds
+        jsr Load
+.nold
         ifconst TESTRICH
         lda #$99                ; a test build: money for everything
         sta total
@@ -2202,6 +2202,7 @@ EndShift:
         adc total
         sta total
         cld
+        jsr DarkSave
         jsr FInit
         lda #3
         sta scr
@@ -2271,7 +2272,197 @@ FOver:  sta WSYNC
         lda go
         bne .fgo
         jmp FFrame
-.fgo    jmp Boot                ; bank 1 starts the shift
+.fgo    jsr DarkSave            ; what was bought and chosen is kept
+        jmp Boot                ; bank 1 starts the shift
+
+; The firm as it is when the console is first switched on.
+Defaults:
+        lda #0
+        ldx #own-keep
+.df     sta keep,x
+        dex
+        bpl .df
+        lda #1                  ; NORMAL
+        sta optGame
+        sta optClock
+        sta optWx
+        sta own                 ; Old Town's permit, and the van
+        rts
+
+; ------------------------------------------------------------------ SaveKey
+; A SaveKey or an AtariVox in the right-hand port keeps the options, the
+; bank and what the firm owns: the nine bytes from keep. It is a small memory
+; chip spoken to over two wires, which are two of that port's stick lines:
+; a clock, which the console drives, and a data line, which either end may
+; pull low. With nothing plugged in, the first byte gets no answer and the
+; game carries on without.
+SAVEAT  = $3000                 ; where in the SaveKey. See the README
+SAVEN   = own-keep+1
+KCLK    = $08                   ; the clock's line; the data line is $04
+
+; A dark frame in which to save.
+DarkSave:
+        lda #0
+        sta AUDV0
+        sta AUDV1
+        lda #2
+        sta WSYNC
+        sta VBLANK
+        sta VSYNC
+        sta WSYNC
+        sta WSYNC
+        sta WSYNC
+        lda #0
+        sta VSYNC
+        lda #18
+        sta T1024T
+        jsr Save
+.dsw    lda INTIM
+        bne .dsw
+        ldx #DSGAP
+.dsg    sta WSYNC
+        dex
+        bne .dsg
+        rts
+DSGAP   = 29                    ; set by measuring
+
+Save:   jsr KStart
+        lda #$A0                ; the chip's name, to write
+        jsr KPut
+        bcs .sx                 ; nothing answered
+        lda #>SAVEAT
+        jsr KPut
+        lda #<SAVEAT
+        jsr KPut
+        lda #$44                ; two bytes to know our own save by
+        jsr KPut
+        lda #$26
+        jsr KPut
+        ldy #0
+        sty tPF2                ; the bytes added up, to check them by
+.sv     lda keep,y
+        clc
+        adc tPF2
+        sta tPF2
+        lda keep,y
+        jsr KPut
+        iny
+        cpy #SAVEN
+        bne .sv
+        lda tPF2
+        jsr KPut
+.sx     jmp KStop
+
+Load:   jsr KStart
+        lda #$A0
+        jsr KPut
+        bcs .lx
+        lda #>SAVEAT
+        jsr KPut
+        lda #<SAVEAT
+        jsr KPut
+        jsr KStart              ; start again, to read from there
+        lda #$A1
+        jsr KPut
+        clc
+        jsr KGet
+        cmp #$44
+        bne .lbad
+        clc
+        jsr KGet
+        cmp #$26
+        bne .lbad
+        ldy #0
+        sty tCol
+.lv     clc
+        jsr KGet
+        sta keep,y
+        clc
+        adc tCol
+        sta tCol
+        iny
+        cpy #SAVEN
+        bne .lv
+        sec                     ; the last byte: no more, thank you
+        jsr KGet
+        cmp tCol
+        beq .lx
+        jsr Defaults            ; the save is damaged
+        jmp KStop
+.lbad   sec
+        jsr KGet
+.lx     jmp KStop
+
+; Start: the data line falls while the clock is high.
+KStart: lda #0
+        sta SWCHA
+        lda #KCLK
+        sta SWACNT
+        sta SWCHA
+        lda #KCLK|$04
+        sta SWACNT
+        rts
+; Stop: the data line rises while the clock is high. Then the port is let go.
+KStop:  lda #0
+        sta SWCHA
+        lda #KCLK|$04
+        sta SWACNT
+        lda #KCLK
+        sta SWCHA
+        sta SWACNT
+        lda #0
+        sta SWACNT
+        rts
+; Send A, top bit first. Carry is set afterwards if nothing answered.
+KPut:   sta tPF1
+        ldx #8
+.kp     lda #0
+        sta SWCHA               ; clock low: the data line may change
+        asl tPF1
+        lda #KCLK|$04           ; a nought: pull it low
+        bcc .kp0
+        lda #KCLK               ; a one: let it go
+.kp0    sta SWACNT
+        lda #KCLK
+        sta SWCHA               ; clock high: the chip reads it
+        dex
+        bne .kp
+        lda #0
+        sta SWCHA
+        lda #KCLK
+        sta SWACNT
+        sta SWCHA
+        lda SWCHA               ; the chip pulls the line low to say yes
+        lsr
+        lsr
+        lsr
+        rts
+; Fetch a byte into A. Carry clear on the way in asks for another after it.
+KGet:   lda #KCLK|$04
+        bcc .kg0
+        lda #KCLK
+.kg0    sta tPF2
+        ldx #8
+.kg     lda #0
+        sta SWCHA
+        lda #KCLK
+        sta SWACNT
+        sta SWCHA
+        lda SWCHA
+        lsr
+        lsr
+        lsr
+        rol tPF1
+        dex
+        bne .kg
+        lda #0
+        sta SWCHA
+        lda tPF2
+        sta SWACNT
+        lda #KCLK
+        sta SWCHA
+        lda tPF1
+        rts
 
 FInit:  lda #VANX
         sta fvx

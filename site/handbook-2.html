@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dot &amp; Dash: the firm's handbook</title>
+<meta name="description" content="The manual for Dot & Dash, the open-world game for the Atari 2600, written as the courier firm's second handbook: the whole town, the depot, and growing the firm.">
+<meta name="theme-color" content="#10122a">
+<link rel="canonical" href="https://dot-and-dash.retroverse.studio/handbook-2.html">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@400;700;800&display=swap">
+<style>
+:root { --night:#10122a; --card:#1f2347; --line:#343a72; --ink:#eef0ff; --soft:#b9bfe8;
+        --van:#fcdc3c; --pink:#ff5fb7; --cyan:#4fd6ff; --green:#62e08a; --orange:#ff9a3c; --red:#ff6b5e;
+        --disp:'Bungee', Impact, sans-serif; --body:'Nunito', system-ui, sans-serif; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--night); color:var(--ink); font:400 1.05rem/1.6 var(--body); }
+a { color:var(--cyan); }
+img { max-width:100%; display:block; }
+.top { border-bottom:1px solid var(--line); }
+.top div { max-width:760px; margin:0 auto; padding:.7rem 1.25rem; display:flex; justify-content:space-between; gap:1rem; flex-wrap:wrap; }
+.top a { font-weight:700; text-decoration:none; color:var(--soft); }
+.top a.brand { font:400 1.1rem/1.3 var(--disp); color:var(--van); }
+.top a.brand i, h1 i { font-style:normal; color:var(--pink); }
+main { max-width:760px; margin:0 auto; padding:0 1.25rem 3rem; }
+.page { padding:2.6rem 0 0; }
+.cover { text-align:center; padding-top:3rem; }
+.cover img { border-radius:1rem; border:3px solid var(--line); margin:1.5rem auto 0; }
+.cover .for { color:var(--soft); font-weight:700; letter-spacing:.12em; text-transform:uppercase; font-size:.85rem; }
+h1 { font:400 clamp(2.6rem, 9vw, 4.6rem)/1 var(--disp); color:var(--van); margin:.4rem 0 .2rem; text-shadow:0 4px 0 #a2452a; }
+.cover h2 { font:400 1.3rem/1.2 var(--disp); color:var(--ink); margin:.6rem 0 0; }
+.cover h2::before { display:none; }
+.morse { display:flex; justify-content:center; align-items:center; gap:.6rem; margin:.9rem 0 0; }
+.morse span { display:block; height:.7rem; background:var(--cyan); border-radius:.35rem; }
+.morse .dot { width:.7rem; } .morse .dash { width:2.6rem; }
+h2 { font:400 1.6rem/1.15 var(--disp); margin:0 0 .6rem; color:var(--ink); }
+h2::before { content:attr(data-n); display:inline-block; min-width:2.2rem; margin-right:.7rem; padding:.1rem .5rem;
+             background:var(--van); color:#1b1500; border-radius:.4rem; text-align:center; font-size:1.1rem; vertical-align:.15rem; }
+h3 { font:800 1rem/1.2 var(--body); letter-spacing:.08em; text-transform:uppercase; color:var(--van); margin:1.4rem 0 .4rem; }
+p { margin:.6rem 0; }
+ol, ul { padding-left:1.3rem; } li { margin:.3rem 0; }
+table { border-collapse:collapse; width:100%; margin:.8rem 0; }
+th, td { text-align:left; padding:.45rem .7rem .45rem 0; border-bottom:1px solid var(--line); vertical-align:top; }
+th { color:var(--soft); font-size:.85rem; letter-spacing:.08em; text-transform:uppercase; }
+td:first-child { font-weight:800; white-space:nowrap; }
+kbd { background:#0b0d1f; border:1px solid var(--line); border-radius:.3rem; padding:.05rem .4rem; font:700 .85rem var(--body); }
+.memo { background:var(--card); border:1px solid var(--line); border-left:.4rem solid var(--pink); border-radius:.6rem; padding:.9rem 1.1rem; margin:1rem 0; }
+.memo b { color:var(--pink); }
+figure { margin:1rem 0; }
+figure img { border:2px solid var(--line); border-radius:.6rem; image-rendering:pixelated; width:100%; }
+figcaption { font-size:.9rem; color:var(--soft); margin-top:.4rem; }
+.two { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+@media (max-width:600px) { .two { grid-template-columns:1fr; } }
+.y { color:var(--van); } .g { color:var(--green); } .r { color:var(--red); }
+.contents { columns:2; column-gap:2rem; list-style:none; padding:0; }
+.contents a { text-decoration:none; font-weight:700; }
+.log td { height:2.1rem; }
+footer { border-top:1px solid var(--line); color:var(--soft); font-size:.92rem; max-width:760px; margin:0 auto; padding:1.4rem 1.25rem 2.5rem; }
+.printnote { color:var(--soft); font-size:.9rem; }
+
+@page { size:A5; margin:14mm; }
+@media print {
+  :root { --ink:#111; --soft:#444; --line:#bbb; --card:#f4f4f8; --van:#b07a00; --cyan:#0a5c88; --pink:#c0187a; --green:#0b7a35; --red:#b3261e; }
+  body { background:#fff; font-size:10.5pt; }
+  .top, .printnote { display:none; }
+  .page { break-before:page; padding-top:0; }
+  .cover { break-before:auto; }
+  h1 { text-shadow:none; }
+  h2::before { background:#111; color:#fff; }
+  h2, h3 { break-after:avoid; } figure, tr, .memo { break-inside:avoid; }
+  figure img { width:72%; margin:0 auto; } .two figure img { width:100%; }
+  .cover img { width:100%; }
+  a { color:inherit; text-decoration:none; }
+  kbd { background:#fff; }
+}
+</style>
+</head>
+<body>
+
+<div class="top"><div>
+  <a class="brand" href="./">Dot <i>&amp;</i> Dash</a>
+  <a href="manual.html">The driver's handbook</a>
+</div></div>
+
+<main>
+
+<section class="page cover">
+  <div class="for">Atari 2600 · the open-world game · for one driver</div>
+  <h1>Dot <i>&amp;</i> Dash</h1>
+  <div class="morse" aria-hidden="true"><span class="dot"></span><span class="dash"></span></div>
+  <h2>The firm's handbook</h2>
+  <p>Book two. Keep this at the depot.</p>
+  <img src="assets/hero.jpg" alt="A painting of a yellow courier van on a wet street of pink, blue and purple buildings at night">
+  <p class="printnote">This page prints as an A5 booklet: use your browser's Print.</p>
+</section>
+
+<section class="page" id="welcome">
+  <h2 data-n="1">The firm is yours</h2>
+  <p>You have done your time in the van. Now the firm is yours to grow. It has one van and a permit for one district, Old Town. The town has four districts and sixty streets' worth of rooms, and the rest of it is waiting.</p>
+  <p>The work has not changed: collect a parcel, deliver it, beat the clock. What has changed is that the pay is yours to spend.</p>
+  <div class="memo"><b>This game is still being built.</b> It plays from the title to the end of a shift and on to the next, but it is not finished, and it is not yet on the web page to play. This handbook describes it as it stands.</div>
+  <ul class="contents">
+    <li><a href="#start">2 · Starting a shift</a></li>
+    <li><a href="#controls">3 · The controls</a></li>
+    <li><a href="#options">4 · The options</a></li>
+    <li><a href="#depot">5 · The depot</a></li>
+    <li><a href="#job">6 · The job and the pay</a></li>
+    <li><a href="#town">7 · The town and the map</a></li>
+    <li><a href="#road">8 · Rules of the road</a></li>
+    <li><a href="#day">9 · The day and the weather</a></li>
+    <li><a href="#end">10 · End of shift and rank</a></li>
+    <li><a href="#save">11 · Keeping the books</a></li>
+    <li><a href="#tips">12 · From the old hands</a></li>
+    <li><a href="#about">13 · About this cartridge</a></li>
+  </ul>
+</section>
+
+<section class="page" id="start">
+  <h2 data-n="2">Starting a shift</h2>
+  <ol>
+    <li>With the console switched off, push the cartridge in. Plug a joystick into the left port. If you have a SaveKey or an AtariVox, plug it into the right port.</li>
+    <li>Switch on. The title appears: the depot, and the van waiting outside.</li>
+    <li>Press the red button for the options, and again for the depot.</li>
+    <li>At the depot, press the button on TAKE. The courier walks out to the van and the shift begins. Press the button again if you would rather not watch the walk.</li>
+  </ol>
+  <figure><img src="assets/ow-front-screens.png" alt="The title, the options and the end-of-shift screens"><figcaption>The title, the options, and the end of a shift.</figcaption></figure>
+  <p>A shift lasts eight minutes.</p>
+</section>
+
+<section class="page" id="controls">
+  <h2 data-n="3">The controls</h2>
+  <table>
+    <tr><th>Control</th><th>What it does</th></tr>
+    <tr><td>Joystick</td><td>Drive. On the options and at the depot, up and down choose a line, and left and right change it.</td></tr>
+    <tr><td>Red button</td><td>On the title and the options: go on. At the depot: buy the line, or on TAKE drive off. On the road, held down: the map, and the cash earned so far.</td></tr>
+    <tr><td>Colour/B&amp;W</td><td>B&amp;W turns the light to its opposite: day to night, morning to dusk.</td></tr>
+    <tr><td>Game Select</td><td>Knock off early: straight to the end of the shift.</td></tr>
+    <tr><td>Game Reset</td><td>Back to the title.</td></tr>
+  </table>
+  <p>The difficulty switches are not used.</p>
+</section>
+
+<section class="page" id="options">
+  <h2 data-n="4">The options</h2>
+  <p>GAME is EASY, NORMAL or HARD, and sets the lines below it. Change CLOCK, MAP MARK or WEATHER by hand and GAME reads CUSTOM.</p>
+  <table>
+    <tr><th>Line</th><th>Choices</th><th>Easy</th><th>Normal</th><th>Hard</th></tr>
+    <tr><td>CLOCK</td><td>LONG (a third longer), NORMAL, SHORT (a quarter shorter), OFF</td><td>LONG</td><td>NORMAL</td><td>SHORT</td></tr>
+    <tr><td>MAP MARK</td><td>ON: the map blinks the address's room. OFF: it does not</td><td>ON</td><td>ON</td><td>OFF</td></tr>
+    <tr><td>WEATHER</td><td>DRY, VARY, WET</td><td>DRY</td><td>VARY</td><td>VARY</td></tr>
+    <tr><td>LIGHT</td><td>CYCLE (morning, day, dusk, night), DAY, NIGHT</td><td></td><td></td><td></td></tr>
+    <tr><td>SOUND</td><td>ON, OFF</td><td></td><td></td><td></td></tr>
+  </table>
+</section>
+
+<section class="page" id="depot">
+  <h2 data-n="5">The depot</h2>
+  <p>The depot is where the pay goes. The top line is the bank. TAKE is the vehicle you will drive this shift: push left or right to change it, and press the button to drive off. Every other line is something to buy. With the stick on it, a line is <span class="g">green</span> if the bank can pay and <span class="r">red</span> if it cannot.</p>
+  <figure><img src="assets/ow-depot.png" alt="The depot screen: BANK, TAKE VAN, SCOOTER, LORRY, DOCKS, WORKS, HEIGHTS, with prices"><figcaption>The depot. The scooter has been bought and the Docks are open.</figcaption></figure>
+  <table>
+    <tr><th>Line</th><th>Price</th><th>What it gives</th></tr>
+    <tr><td>SCOOTER</td><td>100</td><td>Small, and half as fast again as the van. Easier to thread between the car and the people.</td></tr>
+    <tr><td>LORRY</td><td>150</td><td>Big and slow: three quarters of the van's speed. It collects three parcels at once, so one collection is three deliveries, each one paid.</td></tr>
+    <tr><td>DOCKS</td><td>60</td><td>A permit: jobs in the Docks.</td></tr>
+    <tr><td>WORKS</td><td>120</td><td>A permit: jobs in the Works.</td></tr>
+    <tr><td>HEIGHTS</td><td>180</td><td>A permit: jobs in the Heights.</td></tr>
+  </table>
+  <p>Jobs stay inside the districts the firm holds a permit for. You may drive anywhere.</p>
+</section>
+
+<section class="page" id="job">
+  <h2 data-n="6">The job and the pay</h2>
+  <p>The line under the picture gives the job: <kbd>GET BUTCHER</kbd>, then, with the parcel aboard, <kbd>TO CHAPEL</kbd>. There are forty addresses, ten in each district.</p>
+  <p>An address is a blinking dash on a side street. A soft ping sounds while you are in its room. Drive onto the dash.</p>
+  <p>The bar along the top is the clock: <span class="y">yellow</span> to collect, <span class="g">green</span> to deliver, <span class="r">red</span> when it is short. A longer trip gets a longer clock. If it runs out the line says <kbd>TOO LATE</kbd>, the parcel is lost, and a new job is offered.</p>
+  <h3>What a delivery pays</h3>
+  <ul>
+    <li>2, to start with,</li>
+    <li>and 2 for each room of the trip, by the shortest road,</li>
+    <li>and 1 for each fifth of the clock you have left.</li>
+  </ul>
+  <p>The line says what you made: <kbd>PAID 11</kbd>. Long trips pay more, and so does being quick. The first jobs of a shift are close by, and they reach further as the shift goes on.</p>
+  <figure><img src="assets/ow-job-paid-map.png" alt="Three pictures: a job's line, PAID, and the map"><figcaption>A job, a delivery paid, and the map.</figcaption></figure>
+</section>
+
+<section class="page" id="town">
+  <h2 data-n="7">The town and the map</h2>
+  <p>The town is sixty rooms, ten across and six down, in four districts: Old Town, the Docks, the Works and the Heights. Each has its own colours. A main road runs across every room. Side streets lead up and down, and not every room has one, so the way to the room above may be a room or two along.</p>
+  <p>Hold the button for the map. Each room you have found is a block in its district's colour. Thin lines between blocks show which rooms are joined by road. Your room blinks, and so does the room with the job's address, with its roads, even if you have not been there.</p>
+  <figure><img src="assets/ow-map-roads.png" alt="The map: coloured blocks joined by thin lines"><figcaption>The map. The lines are roads between rooms.</figcaption></figure>
+  <p>At the edge of town the line says <kbd>CITY LIMITS</kbd>. The road goes on. The firm's vehicles do not.</p>
+</section>
+
+<section class="page" id="road">
+  <h2 data-n="8">Rules of the road</h2>
+  <ul>
+    <li><b>Give way to people.</b> Four walk the pavements and one crosses the road. Touch one and you stop until they are clear.</li>
+    <li><b>Keep clear of the car.</b> A bump stops you for a moment and the car backs off. It costs time, nothing else.</li>
+    <li><b>Buildings do not move.</b> Neither will you until you steer away.</li>
+  </ul>
+  <p>The people on the pavements flicker a little. The console can draw only so many things at once, and they take turns.</p>
+</section>
+
+<section class="page" id="day">
+  <h2 data-n="9">The day and the weather</h2>
+  <p>With LIGHT on CYCLE a shift runs through morning, day, dusk and night, two minutes each. The colours change and the line names the hour: <kbd>MIDDAY</kbd>, <kbd>DUSK</kbd>, <kbd>NIGHT</kbd>.</p>
+  <figure><img src="assets/ow-day-parts.png" alt="The town in different parts of the day"><figcaption>The same street at different hours.</figcaption></figure>
+  <p>When it rains the people go indoors, which helps. The road is wet, which does not: let go of the stick and you slide on a little way. The line says <kbd>RAIN</kbd> when it starts and <kbd>RAIN STOPS</kbd> when it ends.</p>
+  <figure><img src="assets/ow-rain.png" alt="Rain falling on the main road"><figcaption>Rain. In motion it falls all over the screen.</figcaption></figure>
+</section>
+
+<section class="page" id="end">
+  <h2 data-n="10">End of shift and rank</h2>
+  <p>When the eight minutes are up and a parcel is aboard, the line says <kbd>LAST JOB</kbd>: deliver it and the shift ends. The end-of-shift screen counts the parcels delivered and lost, the shift's pay, and the bank.</p>
+  <p>Your rank goes by how many of the depot's five things the firm has bought.</p>
+  <table>
+    <tr><th>Rank</th><th>The firm has bought</th></tr>
+    <tr><td>TRAINEE</td><td>Nothing yet</td></tr>
+    <tr><td>DRIVER</td><td>One or two things</td></tr>
+    <tr><td>SENIOR</td><td>Three or four</td></tr>
+    <tr><td>PARTNER</td><td>All five</td></tr>
+  </table>
+  <p>There is no last shift. PARTNER is as near to winning as the firm gets.</p>
+</section>
+
+<section class="page" id="save">
+  <h2 data-n="11">Keeping the books</h2>
+  <p>With a SaveKey or an AtariVox in the right port, the firm keeps its books: the bank, what it has bought, the vehicle you last took, and the options. They are written down when you drive off from the depot and at the end of each shift, and read back when the console is switched on.</p>
+  <p>Without one the game plays just the same, for one sitting: everything is kept until the console is switched off.</p>
+  <div class="memo"><b>To start the firm afresh,</b> hold the red button down while you switch the console on. The old books are left alone until the new firm next writes its own.</div>
+  <p>The rooms you have found are not kept. Each shift starts with a blank map.</p>
+</section>
+
+<section class="page" id="tips">
+  <h2 data-n="12">From the old hands</h2>
+  <ul>
+    <li>Look at the map before you set off. The straight way is often shut, and the lines show the way round.</li>
+    <li>Buy the Docks first. It is the cheapest thing at the depot, and a second district means longer trips, which pay more.</li>
+    <li>The scooter earns its keep on short clocks. The lorry earns its keep when the addresses are far apart: one trip to collect, three pays.</li>
+    <li>In the rain, let go of the stick early.</li>
+    <li>If you are on your last job and the clock is long, there is no hurry. The shift waits for you.</li>
+  </ul>
+</section>
+
+<section class="page" id="about">
+  <h2 data-n="13">About this cartridge</h2>
+  <p>The open-world Dot &amp; Dash is a 32K cartridge for the Atari 2600 with 128 bytes of extra memory, the kind Atari's own later cartridges used. There is no other chip in it. It is still being built.</p>
+  <h3>Who made this, and how</h3>
+  <p>Dot &amp; Dash is made with the help of generative AI models, under the direction of Michael Borck. The models wrote the design documents, the 6507 assembly, the tools, the tests, the web page and this handbook, and a generative image model painted the cover. Michael chose what the game is, and checks the work by playing it. He does not review the code line by line; automated checks do that job. He is a long-time watcher of the 2600 scene, not an expert on the machine. <a href="https://github.com/retroverse-studios/dot-and-dash/blob/main/AI-USE.md">AI-USE.md</a> in the game's repository gives the full account.</p>
+  <h3>The work it learns from</h3>
+  <ul>
+    <li><em>Adventure</em>, by Warren Robinett, for a world made of rooms that change at the screen's edge.</li>
+    <li><em>Doggone It!</em>, by Andrew Pauley, with Herbie Hollar and Charles Akins, for a town on the 2600 seen from above.</li>
+    <li><em>Rally-X</em>, by Namco, for driving a maze of streets.</li>
+    <li>The SaveKey and the AtariVox, by Richard Hutchinson, and Alex Herbert's 2004 notes and driver for them, which showed how a 2600 game talks to their memory chip.</li>
+  </ul>
+  <p>No code, names, maps or artwork come from them. The game is built with the dasm assembler and tested in the Stella emulator. People wrote both. <a href="https://github.com/retroverse-studios/dot-and-dash/blob/main/PRIOR-ART.md">PRIOR-ART.md</a> has the details.</p>
+  <h3>Faults we know of</h3>
+  <ul>
+    <li>The picture may jump by a few TV lines as a shift starts and as it ends.</li>
+    <li>Saving has been checked against a model of the SaveKey's memory chip written for the tests. The place in the SaveKey where the firm's books are kept is a test area that other programs may also write to.</li>
+    <li>The scooter cannot yet take short cuts.</li>
+    <li>The prices, the pay and the clocks are first guesses.</li>
+  </ul>
+  <p>Mistakes may remain. If you find one, please <a href="https://github.com/retroverse-studios/dot-and-dash/issues">open an issue</a> or send a pull request.</p>
+  <p>The code is under the MIT licence, and this handbook and the pictures under CC BY-NC-SA 4.0.</p>
+</section>
+
+</main>
+
+<footer>
+  Dot &amp; Dash is a <a href="https://2600.retroverse.studio/">RetroVerse Studios</a> game for the Atari 2600. See also <a href="https://worlds.retroverse.studio/">Cartridge Worlds</a> and the book <a href="https://michael-borck.github.io/design-the-game-direct-ai/"><em>Design the Game, Direct the AI</em></a>.
+  Atari and Atari 2600 are trademarks of their owner, which has no part in this.
+</footer>
+
+</body>
+</html>

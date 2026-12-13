@@ -212,7 +212,7 @@ Found on 2026-12-12 by reading the lab kit's manual and the shared design notebo
 3. Title, options and end of shift. The three levels and Custom. **Built 2026-12-12.** The options have five lines, not eight: COMPASS, TRAFFIC and WEATHER wait until they do something. CLOCK is LONG, NORMAL, SHORT or OFF and scales the distance-based clock Michael called fair. MAP is ON or OFF for the address's mark. A shift is eight minutes; Select ends it early. See `../open-world/README.md`.
 4. Shift: the four times of day, rain, people in the alleys. **Built 2026-12-12.** Four parts of two minutes with a one-second fade; rain as two drops with a slide of five dots; the pavement people use the lanes. WEATHER and LIGHT CYCLE are on the options. See `../open-world/README.md`.
 5. Money: vehicles and districts. The other three districts. **Built 2026-12-13.** A depot screen after the options: the bank, the vehicle to take, and the scooter, the lorry and three permits to buy. The firm starts with the van and Old Town. The scooter is small and fast but has no alleys to use yet; the lorry is big and slow and carries three. Rank goes by what the firm has bought. Prices are first guesses. See `../open-world/README.md`.
-6. Saving. The manual, as the firm's second handbook.
+6. Saving. The manual, as the firm's second handbook. **Built 2026-12-13.** A SaveKey or AtariVox keeps the options, the bank, what the firm owns and the vehicle last taken: twelve bytes. Not the rooms found, which start blank each shift. Fire held at switch-on starts afresh. The handbook is `../site/handbook-2.html`. Saving is checked against a model of the chip, not yet a real one.
 
 ## How it is tested
 

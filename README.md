@@ -22,6 +22,7 @@ A courier game for the **Atari 2600**. You drive the firm's van round a town of 
 | [`text-test/README.md`](text-test/README.md) | Test ROM 1 for the open-world game: twelve letters under the town |
 | [`town-test/README.md`](town-test/README.md) | Test ROM 2: sixty rooms in a 32K cartridge, with city limits and a map that fills in |
 | [`open-world/README.md`](open-world/README.md) | The open-world game so far: title, options, jobs with named addresses, a clock and pay in the town of sixty rooms, the end of the shift, and the depot |
+| [`site/handbook-2.html`](site/handbook-2.html) | The open-world game's manual, written as the firm's second handbook |
 | [`PRIOR-ART.md`](PRIOR-ART.md) | The games this one learns from, and their makers |
 | [`AI-USE.md`](AI-USE.md) | Which parts generative AI models made, what Michael did, and how the work is checked |
 | [`site/manual.html`](site/manual.html) | The arcade game's manual, as the firm's handbook for drivers. [Read it on the site](https://dot-and-dash.retroverse.studio/manual.html) |

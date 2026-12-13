@@ -33,7 +33,7 @@ build/testrich.bin: src/openworld.asm build/town.inc
 	dasm src/openworld.asm -Ibuild -I$(DASM_INC) -f3 -v0 -DTESTRICH=1 -DTESTJOB=1 -o$@ -sbuild/testrich.sym
 
 run: $(ROM)
-	stella $(ROM)
+	stella -rc SAVEKEY $(ROM)
 
 check: $(ROM)
 	$(CHECK) $(ROM) --png build/openworld.png

@@ -46,7 +46,12 @@ make check   run it without a window and count the TV lines
   Still on rain: On a wet road the van slides on five dots after you let go of the stick. The line says `RAIN` and `RAIN STOPS`.
 - **People.** Four walk the pavements, two each way. The console has only two missiles to draw them with, so two are shown one frame and the other two the next; they flicker a little. Now and then one turns up a lane and is gone, and later comes out of a lane somewhere along the road. Every person is the same size, 2 dots wide and two steps tall, the one crossing the road included; the address keeps its wide dash.
 - **The shift** is eight minutes. When the time is up with a parcel aboard, the line says `LAST JOB` and the shift ends when that parcel is delivered or lost. Otherwise it ends at once.
-- **End of shift.** Parcels delivered and lost, the shift's pay, the firm's bank, and a rank by how many of the five things at the depot the firm has bought: TRAINEE with none, DRIVER with one or two, SENIOR with three or four, PARTNER with all five. Fire goes back to the title. The options, the bank and what was bought are kept; nothing is saved when the console is switched off.
+- **End of shift.** Parcels delivered and lost, the shift's pay, the firm's bank, and a rank by how many of the five things at the depot the firm has bought: TRAINEE with none, DRIVER with one or two, SENIOR with three or four, PARTNER with all five. Fire goes back to the title. The options, the bank and what was bought are kept.
+- **Saving** (milestone 6). A SaveKey or an AtariVox in the right-hand port keeps the options, the bank, what the firm owns and the vehicle last taken. It is written when the van drives off from the depot and at the end of a shift, and read when the console is switched on. Hold the button while switching on to start afresh. Without one, everything is kept until the console is switched off. The rooms found are not saved.
+
+  The save is twelve bytes at address $3000 of the SaveKey (`SAVEAT` in the source). That address is a placeholder. AtariAge keeps a list of which game uses which part of a SaveKey, and Dot & Dash needs its own entry on it before anyone else is asked to save with it.
+
+  To try it in Stella: `stella -rc SAVEKEY build/openworld.bin`. The manual is [`../site/handbook-2.html`](../site/handbook-2.html).
 - **The depot** (milestone 5). After the options comes the depot: the bank, the vehicle to take out, and five things to buy. Up and down choose a line. On TAKE, left or right changes the vehicle and fire drives off. On any other line fire buys it; the line is green if the bank can pay and red if not.
 
   | Line | Price | What it gives |
@@ -103,6 +108,9 @@ These are the program checks. Michael plays each build in Stella; his notes go i
 
 - Milestone 5, 2026-12-13: a test build with a full bank (`make build/testrich.bin`) bought the scooter and the Docks at the depot, and the bank fell by 100 and by 60. The scooter moved three dots in two frames and the lorry three in four. Scripted drives of two and a half minutes each with the scooter and with the lorry, and the earlier drives with the van, held 262 lines but for the known handover. The lorry's three drops were paid one after another. A model of the town in Python found every room and address reachable by the scooter's and the lorry's shapes.
 - Not tested by program: jobs landing in a newly bought district, the red line for a price the bank cannot pay, and the ranks above TRAINEE.
+
+- Milestone 6, 2026-12-13: saving was run against a model of the SaveKey's memory chip (`tools/savekey_model.cjs`, which adds one to the checker's emulator). A scooter and the Docks were bought and the van driven off; the twelve bytes were written; a second run of the game read them back with the same bank and belongings. With the button held at switch-on the save was ignored, and with one byte of it changed the game started afresh. With no SaveKey the game runs as before. The frames around a save keep the timing they had.
+- The model was written from the same understanding as the game's routines, so the two could share a mistake. A real SaveKey or AtariVox, and Stella's own, are still to try.
 
 ## Known gaps
 

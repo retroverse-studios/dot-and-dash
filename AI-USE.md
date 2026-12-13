@@ -4,16 +4,16 @@ Some people in the Atari 2600 scene would rather not play or support games made 
 
 ## Where the project is
 
-*Dot & Dash* is two games in the making. The arcade game is an 8K cartridge that plays: a title, a small town of four rooms, parcel jobs against a clock, a map, and a score. The open-world game is a brief and a draft specification. There is a web page, one painting, and no manual, box or label yet.
+*Dot & Dash* is two games in the making. The arcade game is an 8K cartridge that plays: a title, a small town of four rooms, parcel jobs against a clock, a map, and a score. The open-world game is a 32K cartridge still being built: it plays from a title through shifts of jobs in a town of sixty rooms, with a depot where pay buys vehicles and permits, and it saves to a SaveKey. There is a web page, a handbook for each game, one painting, and no box or label yet.
 
 ## What generative AI models did
 
 - **Design.** Drafted the brief ([`BRIEF.md`](BRIEF.md)), the draft specification ([`docs/01-spec.md`](docs/01-spec.md)), the prior-art list and the README, and proposed many of the details in them.
 - **Code.** Wrote all of the 6507 assembly for the look test ([`look-test/`](look-test/)), the arcade game ([`arcade/`](arcade/)), the text-line test ([`text-test/`](text-test/)), the town test ([`town-test/`](town-test/)) and the open-world game ([`open-world/`](open-world/)), and the Python tools that turn text drawings of rooms into tables for the cartridge.
-- **Tests.** Ran each build in an emulator with no window, counted the TV lines of every frame, and drove the van by script to check rooms, walls, traffic, people, jobs, the clock and the end of a game.
+- **Tests.** Ran each build in an emulator with no window, counted the TV lines of every frame, and drove the van by script to check rooms, walls, traffic, people, jobs, the clock and the end of a game. Wrote a model of the SaveKey's memory chip so that saving could be checked the same way.
 - **Pictures.** The rooms, the van, the car and the title's letters were drawn as text and numbers by a model. The painting at the top of the web page was made by a generative image model run on my own machine. [`art/README.md`](art/README.md) has the prompt.
 - **Sound.** Chose the few sound effects' numbers. No one has judged them by ear except me in play.
-- **Site and manual.** Built the web page in [`site/`](site/) and wrote the arcade game's manual, [`site/manual.html`](site/manual.html).
+- **Site and manual.** Built the web page in [`site/`](site/) and wrote the arcade game's manual, [`site/manual.html`](site/manual.html), and the open-world game's, [`site/handbook-2.html`](site/handbook-2.html).
 
 More than one model may be used as the work goes on.
 
@@ -27,7 +27,7 @@ I check the work by playing it: in Stella and in the browser, and on a real cons
 
 ## What AI did not make
 
-The tools: the [dasm](https://dasm-assembler.github.io/) assembler, the [Stella](https://stella-emu.github.io/) emulator, and [6502.ts](https://github.com/6502ts/6502.ts) by Christian Speckner, which runs the game on the web page. The games this one learns from, credited with their makers in [`PRIOR-ART.md`](PRIOR-ART.md). No code, text, names, maps or artwork is taken from any of them.
+The tools: the [dasm](https://dasm-assembler.github.io/) assembler, the [Stella](https://stella-emu.github.io/) emulator, and [6502.ts](https://github.com/6502ts/6502.ts) by Christian Speckner, which runs the game on the web page. The SaveKey and AtariVox, and the earlier notes on how a game talks to them. The games this one learns from, credited with their makers in [`PRIOR-ART.md`](PRIOR-ART.md). No code, text, names, maps or artwork is taken from any of them.
 
 ## How the work is checked
 
@@ -35,6 +35,7 @@ The tools: the [dasm](https://dasm-assembler.github.io/) assembler, the [Stella]
 - Every build is run in an emulator with no window, and every frame must be 262 TV lines. One frame at the start of each game is 263; the cause is not yet found.
 - Scripted drives check that the van reaches every room, stops at walls and at the town's edge, gives way to people, bumps the car, collects and delivers a parcel, and that three lost parcels end the game.
 - The tool that makes the rooms refuses a town where a road leaves one room and meets a wall in the next.
+- Saving in the open-world game is checked against a model of the SaveKey's memory chip that a generative AI model also wrote, so the two could share a mistake; a real SaveKey, and Stella's, are the next things to try it with.
 - Nothing has run on a real Atari 2600 yet.
 
 ## The project history
