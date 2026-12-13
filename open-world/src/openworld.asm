@@ -49,15 +49,15 @@ msgR    = RR+108
 shift   = RR+120        ; frames left of the shift, two bytes
 delD    = RR+122        ; parcels delivered this shift, two decimal digits
 lostD   = RR+123        ; and lost
-done    = RR+124        ; deliveries made
+fireW   = RR+124        ; the button as it was last frame: bit 7 set, up
 jobD    = RR+125        ; rooms from where the leg began to its address
 pay     = RR+126        ; the last delivery's pay, two decimal digits
 src     = RR+127        ; the room the parcel was collected in
 ; Six more, where the map would keep roads down from the bottom row of the
 ; town. There are none, and the map no longer looks there.
-fireW   = RR+66         ; the button as it was last frame: bit 7 set, up
-bumps   = RR+67         ; cars and people bumped this shift, two decimal digits
-heat    = RR+68         ; the police: low four bits how closely Hale watches, high four the fines
+bumps   = RR+66         ; cars and people bumped this shift, two decimal digits
+heat    = RR+67         ; the police: low four bits how closely Hale watches, high four the fines
+rival   = RR+68         ; Pronto: low four bits the jobs it took this shift, high four the shifts it was beaten
 shifts  = RR+69         ; shifts worked, two decimal digits
 best    = RR+70         ; the best shift's pay, four decimal digits
 
@@ -655,7 +655,6 @@ Start:
         lda #0
         sta delD-128
         sta lostD-128
-        sta done-128
         lda #$FF                ; no part of the day shown yet
         sta tod
         jsr TimeOfDay
@@ -1165,19 +1164,6 @@ Bump:   ldx #1
         lda #YTOP+1
         sbc CarY,x
         sta carCnt
-        lda heat                ; when Hale is watching the car is his:
-        and #$0F                ; blue and white by turns
-        cmp #HALE
-        bcc .civil
-        lda frame
-        and #8
-        beq .blue
-        lda #$0E
-        .byte $2C
-.blue   lda #$84
-        .byte $2C
-.civil  lda CarCol,x
-        sta COLUP1
         lda #$15                ; double width, and a missile 2 dots wide
         sta NUSIZ1
         lda carX
@@ -1411,22 +1397,15 @@ Clock:  ldy optClock
         sta tick
         dec time
         bne .ck
-        ldx #7                  ; TOO LATE
-        jsr Say
+        ldx #7                  ; TOO LATE with a parcel aboard. With none,
+        lda job                 ; the rival firm collected it: PRONTO FIRST
+        bne .late
+        ldx #18
+.late   jsr Say
         lda #120
         sta msgT
-        lda #6
-        sta sndC
-        lda #33
-        sta sndF
-        lda #20
-        sta sndT
-        sed
-        clc
-        lda lostD
-        adc #1
-        sta lostD-128
-        cld
+        ldx #3                  ; bank 6 counts it and makes the sound
+        jsr Far6
         lda #3                  ; the next job is chosen after the picture
         sta pend
 .ck     rts
@@ -1450,9 +1429,6 @@ JobDone:
 .deliv  ldx tgt
         ldy AddrRoom,x
         jsr FarPay
-        ldx done
-        inx
-        stx done-128
         sed
         clc
         lda delD
@@ -1557,7 +1533,7 @@ Pick:   sta job
         jsr Dist
         beq .try
         sta jobD-128
-        lda done
+        lda delD                ; longer drives as the shift goes on
         lsr
         clc
         adc #2
@@ -1688,6 +1664,8 @@ Late:
         bcs .hc
         lda #$44                ; red when time is short
 .hc     sta hudCol
+        ldx #2                  ; whose car is on the road: bank 6 sets its
+        jsr Far6                ; colour, for the next picture
 
         jmp LateDone
 
@@ -2042,7 +2020,6 @@ VanOff: .byte 0,0,$FD,$FD,0,0,$FD,$FD,0,0,$FD,$FD  ; keeps the middle still as i
 CarDX:  .byte 1,$FF,$FF,1
 CarBack: .byte $F8,8,8,$F8
 CarY:   .byte 50,42,42,50
-CarCol: .byte $46,$AC,$0E,$C8
 CrossX: .byte 56,100,120,64       ; where the third person crosses
 ColBase: .byte 0,5,10,15,20,25
 Times5: .byte 0,5,10,15,20,25,30,35,40,45
@@ -2156,6 +2133,7 @@ fireP   = wY                    ; the button as it was last frame
 joyP    = wY+1                 ; and the stick
 go      = pedDir                ; 1 to start the shift
 frow    = txtCol                ; the row of text being made
+ppay    = wY+2                  ; at the end of a shift: Pronto's pay, four digits
 
 MANSTOP = 98
 VANX    = 104
@@ -2169,7 +2147,7 @@ Cold:   sei
         dex
         bne .fc
         ldx #5                  ; and the counts kept in the extra memory
-.fz     sta fireW-128,x
+.fz     sta bumps-128,x
         dex
         bpl .fz
         jsr Defaults
@@ -2204,6 +2182,51 @@ EndShift:
         bcs .s99
         sta shifts-128
 .s99    cld
+        lda #>SHIFT             ; Pronto's pay: one for each 256 frames of the
+        sec                     ; shift worked, and twelve for each job it took
+        sbc shift+1
+        ldx #0
+        stx ppay
+        cmp #100
+        bcc .pten
+        sbc #100
+        inc ppay
+.pten   cmp #10
+        bcc .pone
+        sbc #10
+        inx
+        bne .pten
+.pone   sta ppay+1
+        txa
+        asl
+        asl
+        asl
+        asl
+        ora ppay+1
+        sta ppay+1
+        lda rival
+        and #$0F
+        tax
+        beq .pgot
+        sed
+.ptook  clc
+        lda ppay+1
+        adc #$12
+        sta ppay+1
+        lda ppay
+        adc #0
+        sta ppay
+        dex
+        bne .ptook
+        cld
+.pgot   jsr Beat                ; a shift that beat Pronto is counted
+        bcc .pwon
+        lda rival
+        cmp #$F0
+        bcs .pwon
+        adc #$10
+        sta rival-128
+.pwon
         lda cash                ; was it the best yet?
         cmp best
         bcc .nbest
@@ -2216,8 +2239,16 @@ EndShift:
         lda cash+1
         sta best+1-128
 .nbest
+        lda ppay                ; FInit and the save leave these alone
+        pha
+        lda ppay+1
+        pha
         jsr DarkSave
         jsr FInit
+        pla
+        sta ppay+1
+        pla
+        sta ppay
         lda #3
         sta scr
 
@@ -2290,8 +2321,19 @@ FOver:  sta WSYNC
         sta fireW-128
         sta bumps-128
         sta heat-128
+        lda rival               ; and Pronto has taken no job
+        and #$F0
+        sta rival-128
         jsr DarkSave            ; what was bought and chosen is kept
         jmp Boot                ; bank 1 starts the shift
+
+; Did the shift's cash match or beat Pronto's pay? Carry set if so.
+Beat:   lda cash
+        cmp ppay
+        bne .brts
+        lda cash+1
+        cmp ppay+1
+.brts   rts
 
 ; The firm as it is when the console is first switched on.
 Defaults:
@@ -2354,7 +2396,7 @@ Save:   jsr KStart
         jsr KPut
         lda #$44                ; two bytes to know our own save by
         jsr KPut
-        lda #$27
+        lda #$28
         jsr KPut
         ldy #0
         sty tPF2                ; the bytes added up, to check them by
@@ -2368,14 +2410,14 @@ Save:   jsr KStart
         cpy #SAVEN
         bne .sv
         ldy #0                  ; then the shifts worked and the best shift
-.sv2    lda shifts,y
+.sv2    lda rival,y
         clc
         adc tPF2
         sta tPF2
-        lda shifts,y
+        lda rival,y
         jsr KPut
         iny
-        cpy #3
+        cpy #4
         bne .sv2
         lda tPF2
         jsr KPut
@@ -2398,7 +2440,7 @@ Load:   jsr KStart
         bne .lbad
         clc
         jsr KGet
-        cmp #$27
+        cmp #$28
         bne .lbad
         ldy #0
         sty tCol
@@ -2414,12 +2456,12 @@ Load:   jsr KStart
         ldy #0
 .lv2    clc
         jsr KGet
-        sta shifts-128,y
+        sta rival-128,y
         clc
         adc tCol
         sta tCol
         iny
-        cpy #3
+        cpy #4
         bne .lv2
         sec                     ; the last byte: no more, thank you
         jsr KGet
@@ -2427,6 +2469,7 @@ Load:   jsr KStart
         beq .lx
         jsr Defaults            ; the save is damaged
         lda #0
+        sta rival-128
         sta shifts-128
         sta best-128
         sta best+1-128
@@ -2956,20 +2999,11 @@ Fill:   ldx frow
         sta tCol
         lda EndStr,x
         tax
-        cpx #S_RANK
+        cpx #S_BEAT             ; the top line: who earned more
         bne .fcopy
-        lda own                 ; the rank, by what the firm has bought
-        and #$3E
-        ldy #0
-.rk     lsr
-        bcc .rk1
-        iny
-.rk1    cmp #0
-        bne .rk
-        clc
-        lda #S_RANK
-        adc RankOf,y
-        tax
+        jsr Beat
+        bcs .fcopy
+        inx                     ; PRONTO WON
 .fcopy  lda FStrLo,x
         sta ptr
         lda FStrHi,x
@@ -2992,11 +3026,18 @@ Fill:   ldx frow
         dex
         beq .fpay
         dex
+        beq .fpro
+        dex
         bne .fdone
         lda total
         ldy #8
         jsr PutBCD
         lda total+1
+        jmp .flow
+.fpro   lda ppay
+        ldy #8
+        jsr PutBCD
+        lda ppay+1
         jmp .flow
 .fpay   lda cash
         ldy #8
@@ -3011,7 +3052,7 @@ Fill:   ldx frow
 .flow   ldy #10
         jsr PutBCD
 .fdone  rts
-EndStr: .byte S_OVER,S_DELIV,S_LOST,S_BUMPS,S_PAY,S_TOTAL,S_RANK
+EndStr: .byte S_BEAT,S_DELIV,S_LOST,S_BUMPS,S_PAY,S_PRONTO,S_TOTAL
 
 ; Two decimal digits of A into the line at letter Y.
 PutBCD: pha
@@ -3143,9 +3184,14 @@ FPos:   clc
 ; for the rooms found and for the address's room, found or not. One row of
 ; the town is worked out each frame, so the lines take a tenth of a second
 ; to appear.
-Six:    cpx #1                  ; bank 1 asks for one of two things
-        bne .roads
+Six:    dex                     ; bank 1 asks for one of four things
+        bmi .roads
+        bne .six2
         jmp Bump6
+.six2   dex
+        bne .six3
+        jmp CarLook
+.six3   jmp Missed
 .roads  lda SWCHA
         and #$F0
         ldx lrow
@@ -3310,6 +3356,70 @@ Bump6:  sed
         sty cash+1
         cld
         rts
+
+        subroutine
+; Whose car is on the road. Sergeant Hale's when he is watching: blue and
+; white by turns. Pronto's red van when the clock to collect is short and
+; this is the address's room: the rival is nearly there. Otherwise a car
+; in one of four colours.
+PRONTOT = 8
+CarLook:
+        lda heat
+        and #$0F
+        cmp #HALE
+        bcc .nothale
+        lda frame
+        and #8
+        beq .blue
+        lda #$0E
+        bne .cset
+.blue   lda #$84
+        bne .cset
+.nothale
+        lda job
+        bne .civil
+        lda time
+        cmp #PRONTOT
+        bcs .civil
+        ldx tgt
+        lda RAdRoom,x
+        cmp room
+        bne .civil
+        lda #$44
+        bne .cset
+.civil  lda room
+        and #3
+        tax
+        lda RCarCol,x
+.cset   sta COLUP1
+        rts
+RCarCol: .byte $58,$AC,$0E,$C8
+
+; The clock ran out. With a parcel aboard it is lost; with none, Pronto
+; collected it and is paid for it.
+Missed: lda #6
+        sta sndC
+        lda #33
+        sta sndF
+        lda #20
+        sta sndT
+        lda job
+        beq .took
+        sed
+        clc
+        lda lostD
+        adc #1
+        sta lostD-128
+        cld
+        rts
+.took   lda rival
+        tax
+        and #$0F
+        cmp #15
+        beq .trts
+        inx
+        stx rival-128
+.trts   rts
 
         subroutine
 ; ------------------------------------------------------------------ the people

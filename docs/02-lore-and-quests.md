@@ -135,8 +135,12 @@ the text line says `PRONTO GOT IT` and the job is gone.
 - Beat Pronto on enough shifts and it sells you its permit for a district
   at half price.
 
-**Cost:** a second clock, a few bytes, an end-of-shift line. Small to
-medium.
+**Built 2026-12-14**, with these differences. Every job is wanted by Pronto:
+the clock to collect is Pronto's clock, so there is no second one. The line
+says `PRONTO FIRST`, which fits. The red van shows only in the address's
+room when that clock is nearly out. Pronto's pay grows through the shift and
+by 12 for each job it takes. Wins are counted in the notebook. Not built:
+the half-price permit.
 
 ### 3. Mr Finch: plain parcels
 

@@ -79,10 +79,10 @@ Ledger: lda #0
 ; What each row of each page says, and which number it shows.
 LRowStr: .byte L_SHIFT,L_DELIV,L_LOST,L_PAY,L_BUMPS,L_FINES,L_MINS,L_CASH
         .byte L_FIRM,L_BANK,L_RANK,L_SHIFTS,L_BEST,L_VEH,L_DIST,L_CASH
-        .byte L_NOTE,L_HALE,L_BLANK,L_BLANK,L_BLANK,L_BLANK,L_BLANK,L_CASH
+        .byte L_NOTE,L_HALE,L_RIVAL,L_WINS,L_BLANK,L_BLANK,L_BLANK,L_CASH
 LRowNum: .byte 0,1,2,3,4,5,6,3
         .byte 0,7,8,9,10,11,12,3
-        .byte 0,13,0,0,0,0,0,3
+        .byte 0,13,0,14,0,0,0,3
 ; Where each number is kept, and whether it has four digits.
 K_MINS  = 6
 K_RANK  = 8
@@ -90,9 +90,10 @@ K_VEH   = 11
 K_DIST  = 12
 K_FINES = 5
 K_HALE  = 13
-LSrcLo: .byte 0,<delD,<lostD,<cash,<bumps,<heat,<(shift+1),<total,<own,<shifts,<best,<own,<own,<heat
-LSrcHi: .byte 0,>delD,>lostD,>cash,>bumps,>heat,>(shift+1),>total,>own,>shifts,>best,>own,>own,>heat
-LWide:  .byte 0,0,0,1,0,0,0,1,0,0,1,0,0,0
+K_WINS  = 14
+LSrcLo: .byte 0,<delD,<lostD,<cash,<bumps,<heat,<(shift+1),<total,<own,<shifts,<best,<own,<own,<heat,<rival
+LSrcHi: .byte 0,>delD,>lostD,>cash,>bumps,>heat,>(shift+1),>total,>own,>shifts,>best,>own,>own,>heat,>rival
+LWide:  .byte 0,0,0,1,0,0,0,1,0,0,1,0,0,0,0
 LRankOf: .byte 0,1,1,2,2,3
 LVehN:  .byte 1,2,2,3
 ; How many bits are set in 0 to 31.
@@ -204,14 +205,16 @@ LRow:   sta WSYNC
         lda LVehN,x
         bne .two
 .nveh   cpx #K_FINES
+        beq .nib
+        cpx #K_WINS
         bne .nfine
+.nib    lsr                     ; a count kept in a byte's high four bits
         lsr
         lsr
         lsr
-        lsr
-        cmp #10                 ; ten or more shows as nine
+        cmp #10
         bcc .two
-        lda #9
+        adc #5                  ; ten to fifteen, as two decimal digits
         bne .two
 .nfine  cpx #K_DIST
         bne .plain

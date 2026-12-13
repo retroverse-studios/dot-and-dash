@@ -388,7 +388,7 @@ ORDER = list(FONT)
 # Messages 0 and 6 have numbers the game writes in; 8 and 9 take a name.
 MESSAGES = ["CASH    0000", "CITY LIMITS"] + [name for name, _ in DISTRICTS] + \
            ["PAID      00", "TOO LATE", "GET         ", " TO         ", "LAST JOB",
-            "MIDDAY", "DUSK", "NIGHT", "RAIN", "RAIN STOPS", "HALE WATCHES", "PULL OVER"]
+            "MIDDAY", "DUSK", "NIGHT", "RAIN", "RAIN STOPS", "HALE WATCHES", "PULL OVER", "PRONTO FIRST"]
 
 # Forty addresses, ten to a district. Eight letters at most.
 NAMES = [
@@ -453,6 +453,7 @@ FRONT = [
     ("PRESS", "PRESS FIRE"), ("BLANK", ""),
     ("OVER", "SHIFT OVER"), ("DELIV", "DELIVERED 00"), ("LOST", "LOST      00"),
     ("PAY", "PAY     0000"), ("TOTAL", "BANK    0000"), ("BUMPS", "BUMPS     00"),
+    ("BEAT", "BEAT PRONTO"), ("", "PRONTO WON"), ("PRONTO", "PRONTO  0000"),
     ("RANK", "RANK TRAINEE"), ("", "RANK  DRIVER"), ("", "RANK  SENIOR"), ("", "RANK PARTNER"),
     ("BANK", "BANK    0000"),
     ("TAKE", "TAKE     VAN"), ("", "TAKE SCOOTER"), ("", "TAKE   LORRY"),
@@ -470,6 +471,7 @@ LEDGER = [
     ("DIST", "DISTRICTS 00"),
     ("CASH", "CASH    0000"),
     ("NOTE", "NOTEBOOK"), ("HALE", "HALE   QUIET"), ("", "HALE WATCHES"), ("BLANK", ""),
+    ("RIVAL", "RIVAL PRONTO"), ("WINS", "BEATEN    00"),
 ]
 NAME = "DOT & DASH"
 AMP = "010 101 010 101 011"
@@ -598,6 +600,7 @@ def main(build_dir):
     six += table("RLinkDn", [1 if v else 0 for v in link])
     six += table("RAddrCol", [a[1] % ACROSS for a in addr])
     six += table("RAddrRow", [a[1] // ACROSS for a in addr])
+    six += table("RAdRoom", [a[1] for a in addr])
     for label, shift in (("LGlyph", 5), ("LGlyphR", 1)):
         for i, ch in enumerate(ORDER):
             rows = FONT[ch].split()[::-1]
