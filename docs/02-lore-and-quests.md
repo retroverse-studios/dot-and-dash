@@ -67,7 +67,7 @@ going to do anyway.
 
 | Quest | How it starts | When |
 | --- | --- | --- |
-| The police | Drive badly. The line says `HALE IS ABOUT` | From the first shift |
+| The police | Drive badly. The line says `HALE WATCHES` | From the first shift |
 | Pronto | A red van is seen in the street, then a job is lost to it | From the second shift |
 | Mr Finch | A pickup at `PIER 3` reads `PLAIN PARCEL` | Once the Docks are bought |
 | The old wire | A customer says a line of the old story in place of `PAID` | From rank DRIVER, anywhere |
@@ -99,8 +99,8 @@ the three endings it was.
 **Built 2026-12-13, in part:** the first two pages, opened from the map by
 pushing the stick right, and the bumps on the end-of-shift screen. The
 button now opens the map with one press and closes it with another, so
-nothing has to be held while reading. Still to come: the notebook page,
-fines, parcels delivered in all, and the ledger at the depot.
+nothing has to be held while reading. The notebook page and the fines came with the police. Still to come:
+parcels delivered in all, and the ledger at the depot.
 
 **Cost:** one screen in the front bank's style, and about eight more saved
 bytes for the counts. Built with quest 1, since the police give it its
@@ -111,13 +111,18 @@ first numbers. The first two pages are worth having even with no quests.
 A hidden number, **heat**, rises with each bump into a car and each person
 crowded off the road. It falls slowly as you drive clean.
 
-- At half, the text line says `HALE IS ABOUT` and a police car replaces the
+- At half, the text line says `HALE WATCHES` and a police car replaces the
   traffic car in some rooms.
 - At full, the police car stops you: `PULL OVER`. The clock runs while you
   wait, and a fine comes out of the bank.
 - Rain makes clean driving harder, so wet shifts carry more risk.
 
-**Cost:** one byte, a colour for the car, a few lines of words. Small.
+**Built 2026-12-13**, with these differences. The line says `HALE WATCHES`,
+because `HALE IS ABOUT` is thirteen letters. Notice shows as the colour of
+a new bar under the clock, which is also the shift's time. While Hale
+watches, his car is in every room, not some. The fine is 5. Rain has no rule
+of its own: the van already slides. EASY switches the police off, as the
+options screen has no line to spare.
 
 ### 2. The rival: Pronto
 

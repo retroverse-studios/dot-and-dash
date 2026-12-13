@@ -1,12 +1,13 @@
 ; ------------------------------------------------------------------ the ledger
 ; The firm's report card, in bank 6. With the map up, the stick pushed right
-; turns to it: a page for the shift, then one for the firm. Left turns back.
+; turns to it: a page for the shift, one for the firm, and the notebook, which
+; has a line for each thing found out. Left turns back.
 ; It is drawn in the town's place, six lines of twelve letters, and leaves a
 ; seventh made for the text line under the picture. Bank 1 comes here each
 ; frame in place of drawing the map, and takes over again after the picture.
         subroutine
-lpage   = lcol                  ; the page being drawn: 0 the shift, 1 the firm
-LPAGES  = 2
+lpage   = lcol                  ; the page being drawn: 0 the shift, 1 the firm,
+LPAGES  = 3                     ; 2 the notebook
 LTOP    = 2                     ; set by measuring
 LBOT    = 1
 
@@ -76,18 +77,22 @@ Ledger: lda #0
         jmp ToLogic
 
 ; What each row of each page says, and which number it shows.
-LRowStr: .byte L_SHIFT,L_DELIV,L_LOST,L_PAY,L_BUMPS,L_ABOARD,L_MINS,L_CASH
+LRowStr: .byte L_SHIFT,L_DELIV,L_LOST,L_PAY,L_BUMPS,L_FINES,L_MINS,L_CASH
         .byte L_FIRM,L_BANK,L_RANK,L_SHIFTS,L_BEST,L_VEH,L_DIST,L_CASH
+        .byte L_NOTE,L_HALE,L_BLANK,L_BLANK,L_BLANK,L_BLANK,L_BLANK,L_CASH
 LRowNum: .byte 0,1,2,3,4,5,6,3
         .byte 0,7,8,9,10,11,12,3
+        .byte 0,13,0,0,0,0,0,3
 ; Where each number is kept, and whether it has four digits.
 K_MINS  = 6
 K_RANK  = 8
 K_VEH   = 11
 K_DIST  = 12
-LSrcLo: .byte 0,<delD,<lostD,<cash,<bumps,<job,<(shift+1),<total,<own,<shifts,<best,<own,<own
-LSrcHi: .byte 0,>delD,>lostD,>cash,>bumps,>job,>(shift+1),>total,>own,>shifts,>best,>own,>own
-LWide:  .byte 0,0,0,1,0,0,0,1,0,0,1,0,0
+K_FINES = 5
+K_HALE  = 13
+LSrcLo: .byte 0,<delD,<lostD,<cash,<bumps,<heat,<(shift+1),<total,<own,<shifts,<best,<own,<own,<heat
+LSrcHi: .byte 0,>delD,>lostD,>cash,>bumps,>heat,>(shift+1),>total,>own,>shifts,>best,>own,>own,>heat
+LWide:  .byte 0,0,0,1,0,0,0,1,0,0,1,0,0,0
 LRankOf: .byte 0,1,1,2,2,3
 LVehN:  .byte 1,2,2,3
 ; How many bits are set in 0 to 31.
@@ -133,8 +138,16 @@ LRow:   sta WSYNC
         sta tPF0
         ldy tPF1
         cpy #K_RANK
+        beq .rank
+        cpy #K_HALE
         bne .words
-        lda own                 ; the rank, by what the firm has bought
+        lda heat                ; Hale: quiet, or watching
+        and #$0F
+        cmp #6
+        bcc .words
+        inc tPF0
+        bne .words
+.rank   lda own                 ; the rank, by what the firm has bought
         and #$3E
         lsr
         tax
@@ -162,6 +175,8 @@ LRow:   sta WSYNC
         beq .made
         cpx #K_RANK
         beq .made
+        cpx #K_HALE
+        beq .made
         lda LSrcLo,x
         sta ptr
         lda LSrcHi,x
@@ -188,7 +203,17 @@ LRow:   sta WSYNC
         tax
         lda LVehN,x
         bne .two
-.nveh   cpx #K_DIST
+.nveh   cpx #K_FINES
+        bne .nfine
+        lsr
+        lsr
+        lsr
+        lsr
+        cmp #10                 ; ten or more shows as nine
+        bcc .two
+        lda #9
+        bne .two
+.nfine  cpx #K_DIST
         bne .plain
         and #$0F
         tax

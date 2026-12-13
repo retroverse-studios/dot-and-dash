@@ -22,6 +22,8 @@ SHIFT   = 400           ; a test build: a shift of seven seconds
         else
 SHIFT   = $7000         ; a shift is eight minutes, in four parts of $1C00 frames
         endif
+HALE    = 6             ; how many steps of notice before Sergeant Hale watches
+FINE    = 5             ; what being pulled over costs
 YTOP    = 87            ; the first step drawn
 YBOT    = 8             ; and the last: 80 steps of two TV lines
 VANH    = 10            ; the van's picture, in steps
@@ -55,7 +57,7 @@ src     = RR+127        ; the room the parcel was collected in
 ; town. There are none, and the map no longer looks there.
 fireW   = RR+66         ; the button as it was last frame: bit 7 set, up
 bumps   = RR+67         ; cars and people bumped this shift, two decimal digits
-heat    = RR+68         ; for the police; not used yet
+heat    = RR+68         ; the police: low four bits how closely Hale watches, high four the fines
 shifts  = RR+69         ; shifts worked, two decimal digits
 best    = RR+70         ; the best shift's pay, four decimal digits
 
@@ -784,15 +786,9 @@ Frame:
 .play2
 
         jmp .touch
-; A bump is counted, up to 99.
-Bump:   sed
-        clc
-        lda bumps
-        adc #1
-        bcs .b99
-        sta bumps-128
-.b99    cld
-        rts
+; A bump: bank 6 counts it and tells the police.
+Bump:   ldx #1
+        jmp Far6
 .touch
 ; Did the last picture show the van touching something?
         bit CXP0FB
@@ -809,7 +805,6 @@ Bump:   sed
         bmi .carhit
         jmp .clean
 .carhit
-        jsr Bump
         lda #60                 ; the car backs off and waits
         sta carWait
         lda #20                 ; and the van sits still a moment
@@ -828,6 +823,7 @@ Bump:   sed
         sta sndC
         lda #20
         sta sndF
+        jsr Bump
         jsr Restore
         jmp .moved
 .ball
@@ -837,16 +833,21 @@ Bump:   sed
         jmp .clean
 .ped    lda stun                ; the van gives way: it cannot move while
         bne .still              ; it touches a person
-        jsr Bump
         lda #10
         sta sndT
         lda #4
         sta sndC
         lda #20
         sta sndF
-.still  lda #6
+        lda #6
         sta stun
-        jsr Restore
+        jsr Bump
+        jmp .pback
+.still  cmp #6                  ; pulled over, the wait is not cut short
+        bcs .pback
+        lda #6
+        sta stun
+.pback  jsr Restore
         jmp .moved
 .wall   jsr Restore
         lda SWCHA
@@ -1164,7 +1165,18 @@ Bump:   sed
         lda #YTOP+1
         sbc CarY,x
         sta carCnt
-        lda CarCol,x
+        lda heat                ; when Hale is watching the car is his:
+        and #$0F                ; blue and white by turns
+        cmp #HALE
+        bcc .civil
+        lda frame
+        and #8
+        beq .blue
+        lda #$0E
+        .byte $2C
+.blue   lda #$84
+        .byte $2C
+.civil  lda CarCol,x
         sta COLUP1
         lda #$15                ; double width, and a missile 2 dots wide
         sta NUSIZ1
@@ -1266,7 +1278,35 @@ Bump:   sed
         sta PF0
         sta PF1
         sta PF2
-        ldx #TOPGAP-3
+        lda shift+1             ; the shift's bar, two TV lines deep: what is
+        lsr                     ; left of the eight minutes, in the colour of
+        lsr                     ; how closely the police are watching
+        lsr
+        sta tPF0
+        lsr
+        lsr
+        sec
+        adc tPF0
+        tay
+        lda heat
+        and #$0F
+        tax
+        lda HeatCol,x
+        sta WSYNC
+        sta COLUPF
+        lda Bar0,y
+        sta PF0
+        lda Bar1,y
+        sta PF1
+        lda Bar2,y
+        sta PF2
+        sta WSYNC
+        sta WSYNC
+        lda #0
+        sta PF0
+        sta PF1
+        sta PF2
+        ldx #TOPGAP-6
 .tg     sta WSYNC
         dex
         bne .tg
@@ -1304,6 +1344,7 @@ MapFrame:
 ; address is even if the driver has never been there. Done before the
 ; picture starts; Unblink puts the blocks back as they were.
 Blink:  jsr Unblink
+        ldx #0
         jsr Far6                ; the roads, and the stick: bank 6
         lda frame
         and #16
@@ -1624,32 +1665,22 @@ Late:
         jsr TimeOfDay
         sta todNow
 ; The clock's bar: it shrinks to the middle.
-        lda time
-        cmp #8
-        bcc .t2
-        lda #8
-.t2     tay
-        lda HiBits,y
+        ldy time
+        lda Bar2,y
         sta tb2
-        lda time
-        sec
-        sbc #8
-        bcs .t1a
-        lda #0
-.t1a    cmp #8
-        bcc .t1
-        lda #8
-.t1     tay
-        lda LoBits,y
+        lda Bar1,y
         sta tb1
-        lda time
-        sec
-        sbc #16
-        bcs .t0
-        lda #0
-.t0     tay
-        lda HiBits,y
+        lda Bar0,y
         sta tb0
+        lda frame               ; a clean drive: Hale looks away, a step
+        bne .cool               ; every four seconds
+        lda heat
+        and #$0F
+        beq .cool
+        ldx heat
+        dex
+        stx heat-128
+.cool
         ldy job
         lda JobCol,y
         ldy time
@@ -2024,8 +2055,11 @@ GapMask: .byte $80,$10,$01,$08,$80,$80,$10,$01,$08,$00   ; the block to a room's
 MapMid: .byte $20,$40,$04,$02,$20,$20,$40,$04,$02,$20    ; a room's middle block
 Times10: .byte 0,10,20,30,40,50
 JobCol: .byte $1E,$C8,$C8,$C8 ; yellow to collect, green to deliver
-HiBits: .byte $00,$80,$C0,$E0,$F0,$F8,$FC,$FE,$FF
-LoBits: .byte $00,$01,$03,$07,$0F,$1F,$3F,$7F,$FF
+; A bar of 0 to 20 blocks that shrinks to the middle, as playfield.
+Bar0:   .byte $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$80,$C0,$E0,$F0
+Bar1:   .byte $00,$00,$00,$00,$00,$00,$00,$00,$00,$01,$03,$07,$0F,$1F,$3F,$7F,$FF,$FF,$FF,$FF,$FF
+Bar2:   .byte $00,$80,$C0,$E0,$F0,$F8,$FC,$FE,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
+HeatCol: .byte $08,$08,$08,$08,$08,$08,$2A,$2A,$2A,$38,$38,$38,$44,$44,$44,$44
 ; Frames to a step of the clock, by rooms to go: 23 seconds for the room next
 ; door, 8 more for each room further, up to 79.
 ClockLen: .byte 45,69,93,117,141,165,189,213,237
@@ -3109,7 +3143,10 @@ FPos:   clc
 ; for the rooms found and for the address's room, found or not. One row of
 ; the town is worked out each frame, so the lines take a tenth of a second
 ; to appear.
-Six:    lda SWCHA
+Six:    cpx #1                  ; bank 1 asks for one of two things
+        bne .roads
+        jmp Bump6
+.roads  lda SWCHA
         and #$F0
         ldx lrow
         bpl .rstick
@@ -3210,6 +3247,69 @@ RMapMask: .byte $70,$E0,$0E,$07,$70,$70,$E0,$0E,$07,$70
 RGapMask: .byte $80,$10,$01,$08,$80,$80,$10,$01,$08,$00
 RMapMid: .byte $20,$40,$04,$02,$20,$20,$40,$04,$02,$20
 RTimes10: .byte 0,10,20,30,40,50
+
+        subroutine
+; A bump is counted, up to 99, and Sergeant Hale takes notice: each bump is
+; three steps towards being pulled over. At six he is watching, and the
+; traffic car is his. At fifteen he stops the van: it waits four seconds
+; with the clock running, and a fine comes out of the shift's cash. On EASY
+; the police take no notice.
+Bump6:  sed
+        clc
+        lda bumps
+        adc #1
+        bcs .b99
+        sta bumps-128
+.b99    cld
+        lda optGame
+        beq .brts
+        lda heat
+        tax
+        and #$0F
+        cmp #12                 ; three more would make fifteen
+        bcs .pull
+        tay
+        txa
+        adc #3                  ; carry is clear
+        sta heat-128
+        cpy #HALE
+        bcs .brts               ; he was watching already
+        cpy #HALE-3
+        bcc .brts
+        lda #16                 ; HALE WATCHES
+        sta sayQ
+.brts   rts
+.pull   txa
+        and #$F0
+        cmp #$F0
+        beq .pmax
+        adc #$10                ; one more fine: carry is clear
+.pmax   ora #HALE
+        sta heat-128
+        lda #240
+        sta stun
+        lda #17                 ; PULL OVER
+        sta sayQ
+        lda #30
+        sta sndT
+        lda #12
+        sta sndC
+        lda #9
+        sta sndF
+        sed                     ; the fine, or all there is
+        sec
+        lda cash+1
+        sbc #FINE
+        tay
+        lda cash
+        sbc #0
+        bcs .fined
+        lda #0
+        tay
+.fined  sta cash
+        sty cash+1
+        cld
+        rts
 
         subroutine
 ; ------------------------------------------------------------------ the people

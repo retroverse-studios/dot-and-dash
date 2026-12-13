@@ -388,7 +388,7 @@ ORDER = list(FONT)
 # Messages 0 and 6 have numbers the game writes in; 8 and 9 take a name.
 MESSAGES = ["CASH    0000", "CITY LIMITS"] + [name for name, _ in DISTRICTS] + \
            ["PAID      00", "TOO LATE", "GET         ", " TO         ", "LAST JOB",
-            "MIDDAY", "DUSK", "NIGHT", "RAIN", "RAIN STOPS"]
+            "MIDDAY", "DUSK", "NIGHT", "RAIN", "RAIN STOPS", "HALE WATCHES", "PULL OVER"]
 
 # Forty addresses, ten to a district. Eight letters at most.
 NAMES = [
@@ -462,13 +462,14 @@ FRONT = [
 # The ledger's words: the firm's report card, in its own bank.
 LEDGER = [
     ("SHIFT", "THE SHIFT"), ("DELIV", "DELIVERED 00"), ("LOST", "LOST      00"),
-    ("PAY", "PAY     0000"), ("BUMPS", "BUMPS     00"), ("ABOARD", "ABOARD    00"),
+    ("PAY", "PAY     0000"), ("BUMPS", "BUMPS     00"), ("FINES", "FINES     00"),
     ("MINS", "MINS LEFT 00"),
     ("FIRM", "THE FIRM"), ("BANK", "BANK    0000"),
     ("RANK", "RANK TRAINEE"), ("", "RANK  DRIVER"), ("", "RANK  SENIOR"), ("", "RANK PARTNER"),
     ("SHIFTS", "SHIFTS    00"), ("BEST", "BEST    0000"), ("VEH", "VEHICLES  00"),
     ("DIST", "DISTRICTS 00"),
     ("CASH", "CASH    0000"),
+    ("NOTE", "NOTEBOOK"), ("HALE", "HALE   QUIET"), ("", "HALE WATCHES"), ("BLANK", ""),
 ]
 NAME = "DOT & DASH"
 AMP = "010 101 010 101 011"
