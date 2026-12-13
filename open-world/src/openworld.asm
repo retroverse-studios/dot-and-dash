@@ -60,7 +60,7 @@ heat    = RR+67         ; the police: low four bits how closely Hale watches, hi
 rival   = RR+68         ; high four bits: the shifts that beat Pronto. Low four: Mr Finch's trust
 shifts  = RR+69         ; shifts worked, two decimal digits
 clues   = RR+70         ; the old wire: a bit for each of eight things customers have said
-wire    = RR+71         ; bit 0: the van has just come up a door, which stays shut until it leaves the room
+wire    = RR+71         ; bit 7: this room has a door of the old wire; bit 6: not yet looked; bits 1 and 2: which; bit 0: the van has just come up by it, and it stays shut until the van leaves
 
         seg.u vars
         org $80
@@ -167,10 +167,15 @@ CopyRoom  = $FFE2
 FarPay    = $FF92
 Far6      = $FF82
 ToLedger  = $FF8C
+Far7      = $FF78
 
         mac STUB
-        org {1}*$1000+$F82
-        rorg $FF82
+        org {1}*$1000+$F78
+        rorg $FF78
+        bit $FFFB               ; Far7: bank 7 has the old wire's doors
+        jsr Seven               ; and the rooms below the town
+        bit $FFF5
+        rts
         bit $FFFA               ; Far6: bank 6 works out the map's roads
         jsr Six
         bit $FFF5
@@ -709,6 +714,8 @@ Start:
         sta ry
         lda #STARTY*10+STARTX
         sta room
+        lda #0                  ; the depot's room has no door
+        sta wire-128
         lda #$FF                ; so the first room names its district
         sta dist
         lda #76
@@ -790,8 +797,8 @@ Frame:
         jsr Unblink
         bit room                ; the map used the room's memory: fetch
         bvc .rtown              ; the room again, or make it if it is below
-        ldx #9
-        jsr Far6
+        ldx #2
+        jsr Far7
         jmp .rdone
 .rtown  ldx room
         lda RoomLo,x
@@ -858,10 +865,10 @@ Bump:   ldx #1
         jsr JobDone
         jmp .pdone              ; that takes the frame's time: no driving,
                                 ; and the people wait
-.ped    lda pedDir              ; a door or a ladder: bank 6 moves the van
+.ped    lda pedDir              ; a door or a ladder: bank 7 moves the van
         bne .ped2               ; down or up, and the new room is fetched
-        ldx #8
-        jsr Far6
+        ldx #1
+        jsr Far7
         jsr NewRoom
         jsr Commit
         jmp .pdone
@@ -1002,10 +1009,12 @@ Bump:   ldx #1
         lda room                ; the passage's end
         cmp #TUN0
         beq .limL
+        bit room                ; below, the map keeps the door's room
+        bvs .ltun
         lda rx
         beq .limL
         dec rx
-        dec room
+.ltun   dec room
         lda #150
         sta vanX
         jmp .entered
@@ -1020,11 +1029,13 @@ Bump:   ldx #1
         lda room
         cmp #TUNZ
         beq .limR
+        bit room
+        bvs .rtun
         lda rx
         cmp #9
         beq .limR
         inc rx
-        inc room
+.rtun   inc room
         lda #2
         sta vanX
         jmp .entered
@@ -1040,9 +1051,9 @@ Bump:   ldx #1
         jsr Say
         jmp .moved
 .entered
-        lda wire                ; a door the van came up by opens again
-        and #$FE
-        sta wire-128
+        lda #$40                ; has this room a door of the old wire?
+        sta wire-128            ; Asked next frame: this one is full. And a
+                                ; door the van came up by opens again
         jsr NewRoom
         jsr Commit
         lda #1                  ; the car waits a frame too
@@ -1057,15 +1068,18 @@ Bump:   ldx #1
         sta carWait
 .nowait
         bit room                ; below the town there are no people, and
-        bvs .door               ; the ball is the ladder; in the chapel's
-        lda room                ; room it is the door, which the third
-        cmp #DOORR              ; person gives way to. Bank 6 places it.
-        bne .people
-        ldx #7
-        jsr Far6
+        bvs .door               ; the ball is a ladder; in a room with a
+        bit wire                ; door it is the door, which the third
+        bvc .asked              ; person gives way to. Bank 7 places it.
+        ldx #3                  ; a new room: has it a door?
+        jsr Far7
+        jmp .pdone
+.asked  bpl .people
+        ldx #0
+        jsr Far7
         jmp .people
-.door   ldx #7
-        jsr Far6
+.door   ldx #0
+        jsr Far7
         jmp .pdone
 .people
 ; People. Two walk the pavements of the main road, one each way, and the
@@ -2036,10 +2050,10 @@ NewRoom:
         lda #0
         sta carWait
 
-        bit room                ; below the town: bank 6 makes the room
+        bit room                ; below the town: bank 7 makes the room
         bvc .ntown
-        ldx #9
-        jmp Far6
+        ldx #2
+        jmp Far7
 .ntown  ldx room
         lda RoomLo,x
         sta ptr
@@ -3240,7 +3254,7 @@ FPos:   clc
 ; for the rooms found and for the address's room, found or not. One row of
 ; the town is worked out each frame, so the lines take a tenth of a second
 ; to appear.
-Six:    dex                     ; bank 1 asks for one of ten things
+Six:    dex                     ; bank 1 asks for one of seven things
         bmi .roads
         bne .six2
         jmp Bump6
@@ -3256,16 +3270,7 @@ Six:    dex                     ; bank 1 asks for one of ten things
 .six5   dex
         bne .six6
         jmp FinchDrop
-.six6   dex
-        bne .six7
-        jmp Compose6
-.six7   dex
-        bne .six8
-        jmp DoorBall
-.six8   dex
-        bne .six9
-        jmp UseDoor
-.six9   jmp TunRoom
+.six6   jmp Compose6
 .roads  lda SWCHA
         and #$F0
         ldx lrow
@@ -3471,110 +3476,6 @@ ColBase: .byte 0,5,10,15,20,25
 LBit8:  .byte 1,2,4,8,16,32,64,128
 
         subroutine
-; The old wire's doors. One so far: under the chapel, open once the market
-; has said so. Below it, a passage of four rooms with the wire along its
-; roof; rooms below the town are numbered from 64.
-TUN0    = 64
-TUNZ    = 67
-LADX    = 76                    ; the ladder, in the first room below
-LADY    = 64
-SURFX   = 23                    ; where the van comes up, by the chapel,
-SURFY   = 23                    ; facing left: a place clear of the walls
-SURFF   = 2                     ; for all three vehicles
-
-; Each frame in the chapel's room or below: the ball is the door, the
-; ladder, or nothing.
-DoorBall:
-        lda #0
-        sta pedDir
-        bit room
-        bvs .dbt
-        lda clues
-        and #2
-        beq .dbh
-        lda wire
-        lsr
-        bcs .dbh
-        lda #DOORX
-        sta ballX
-        lda #DOORY
-        sta ballY
-        rts
-.dbt    lda room
-        cmp #TUN0
-        bne .dbh
-        lda #LADX
-        sta ballX
-        lda #LADY
-        sta ballY
-        rts
-.dbh    lda #$FF
-        sta ballY
-        rts
-
-; The van has driven onto the door, or the ladder.
-UseDoor:
-        bit room
-        bvs .up
-        lda #TUN0
-        sta room
-        lda #100
-        sta vanX
-        lda #60
-        sta vanY
-        lda #36                 ; THE OLD WIRE
-        sta sayQ
-        bne .dsnd
-.up     lda #DOORR
-        sta room
-        lda #DOORC
-        sta rx
-        lda #DOORW
-        sta ry
-        lda #SURFX
-        sta vanX
-        lda #SURFY
-        sta vanY
-        lda #SURFF
-        sta vanF
-        lda wire                ; shut until the van leaves the room
-        ora #1
-        sta wire-128
-.dsnd   lda #20
-        sta sndT
-        lda #6
-        sta sndC
-        lda #12
-        sta sndF
-        rts
-
-; A room below the town: rock above and below, the passage between, and
-; the wire as dots and dashes along its roof. No people.
-TunRoom:
-        ldy #19
-.tr     lda #$FF
-        cpy #8
-        bcs .trw
-        cpy #3
-        bcs .tro
-        cpy #2
-        bne .trw
-        lda #$EE
-        .byte $2C
-.tro    lda #0
-.trw    sta RW,y
-        sta RW+20,y
-        sta RW+40,y
-        dey
-        bpl .tr
-        lda #$FF
-        sta wY
-        sta wY+1
-        sta wY+2
-        sta wY+3
-        sta ballY
-        rts
-
         subroutine
 ; Whose car is on the road. Sergeant Hale's when he is watching: blue and
 ; white by turns. Pronto's red van when the clock to collect is short and
@@ -3871,4 +3772,167 @@ BlkMask: .byte $10,$20,$40,$80,$80,$40,$20,$10,$08,$04,$02,$01,$01,$02,$04,$08,$
         include "ledger.asm"
         STUB 6
         BANK 7
+; ===================================================================== bank 7
+; The old wire: its doors, and the rooms below the town.
+Seven:  dex                     ; bank 1 asks for one of four things
+        bmi DoorBall
+        bne .sv2
+        jmp UseDoor
+.sv2    dex
+        bne .sv3
+        jmp TunRoom
+.sv3    jmp DoorHere
+
+; The old wire's doors: four, one in each district, each where an address
+; stands, and each open once a customer has said where it is. Below them
+; one passage of seven rooms runs under the town, with a ladder beneath
+; each door and the wire along its roof. Rooms below are numbered from 64.
+TUN0    = 64
+TUNZ    = 70
+LADX    = 76                    ; a ladder
+LADY    = 57                    ; low in the passage: keep high to drive past
+; The chapel, the icehouse, the orchard, Kiln Row.
+DRoom:  .byte DOOR0R,DOOR1R,DOOR2R,DOOR3R
+DCol:   .byte DOOR0R%10,DOOR1R%10,DOOR2R%10,DOOR3R%10
+DRow:   .byte DOOR0R/10,DOOR1R/10,DOOR2R/10,DOOR3R/10
+DX:     .byte DOOR0X,DOOR1X,DOOR2X,DOOR3X
+DY:     .byte DOOR0Y,DOOR1Y,DOOR2Y,DOOR3Y
+DClue:  .byte $02,$08,$80,$10   ; the market, the ropewalk, the manor, the gasworks
+DTun:   .byte 64,66,68,70
+; Where the van comes up, and its facing: a place clear of the walls for
+; all three vehicles, worked out from the rooms.
+DSX:    .byte 23,27,32,27
+DSY:    .byte 23,71,24,20
+DSF:    .byte 2,2,1,2
+
+; The van has come into a room of the town: note whether it has a door.
+DoorHere:
+        ldx #3
+.dh     lda DRoom,x
+        cmp room
+        beq .dhy
+        dex
+        bpl .dh
+        lda #0
+        beq .dhs
+.dhy    txa
+        asl
+        ora #$80
+.dhs    sta tPF0
+        lda wire
+        and #1
+        ora tPF0
+        sta wire-128
+        rts
+
+; Each frame in a room with a door, or below: the ball is the door, the
+; ladder, or nothing.
+DoorBall:
+        lda #0
+        sta pedDir
+        bit room
+        bvs .dbt
+        lda wire
+        lsr
+        bcs .dbh                ; the van has just come up by it
+        and #3
+        tax
+        lda clues
+        and DClue,x
+        beq .dbh
+        lda DX,x
+        sta ballX
+        lda DY,x
+        sta ballY
+        rts
+.dbt    jsr Ladder
+        bne .dbh
+        lda clues
+        and DClue,x
+        beq .dbh
+        lda #LADX
+        sta ballX
+        lda #LADY
+        sta ballY
+        rts
+.dbh    lda #$FF
+        sta ballY
+        rts
+
+; Which door's ladder is in this room below? X, and equal if there is one.
+Ladder: ldx #3
+.lad    lda DTun,x
+        cmp room
+        beq .ladx
+        dex
+        bpl .lad
+.ladx   rts
+
+; The van has driven onto the door, or the ladder.
+UseDoor:
+        bit room
+        bvs .up
+        lda wire
+        lsr
+        and #3
+        tax
+        lda DTun,x
+        sta room
+        lda #100
+        sta vanX
+        lda #60
+        sta vanY
+        lda #36                 ; THE OLD WIRE
+        sta sayQ
+        bne .dsnd
+.up     jsr Ladder
+        lda DRoom,x
+        sta room
+        lda DCol,x
+        sta rx
+        lda DRow,x
+        sta ry
+        lda DSX,x
+        sta vanX
+        lda DSY,x
+        sta vanY
+        lda DSF,x
+        sta vanF
+        lda #$41                ; shut until the van leaves the room
+        sta wire-128
+.dsnd   lda #20
+        sta sndT
+        lda #6
+        sta sndC
+        lda #12
+        sta sndF
+        rts
+
+; A room below the town: rock above and below, the passage between, and
+; the wire as dots and dashes along its roof. No people.
+TunRoom:
+        ldy #19
+.tr     lda #$FF
+        cpy #8
+        bcs .trw
+        cpy #3
+        bcs .tro
+        cpy #2
+        bne .trw
+        lda #$EE
+        .byte $2C
+.tro    lda #0
+.trw    sta RW,y
+        sta RW+20,y
+        sta RW+40,y
+        dey
+        bpl .tr
+        lda #$FF
+        sta wY
+        sta wY+1
+        sta wY+2
+        sta wY+3
+        sta ballY
+        rts
+
         STUB 7

@@ -231,8 +231,13 @@ places the lines name: `CHAPEL`, `ICEHOUSE`, `KILN ROW`, `ORCHARD`.
 opens on the market's clue. It is a block at the chapel's address, not a
 manhole in a side street. Below is a passage of four rooms running east,
 caved in at both ends, with the wire on its roof and a ladder back up.
-There is no car and there are no people below. Next step: the other three
-doors, and the passage carried on to join them.
+There is no car and there are no people below.
+
+**Step three built 2026-12-14: four doors.** The icehouse, the orchard and
+Kiln Row have doors too, each opened by its own district's clue, and the
+passage is seven rooms with a ladder under each. So the passage is the
+short cut between districts, for a firm that has heard all four. Its two
+ends are still caved in. Next step: the key and the office.
 
 **Cost:** the largest piece. Tunnel rooms and the notebook screen fit in
 the two empty banks. Saving grows by three or four bytes. Several

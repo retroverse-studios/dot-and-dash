@@ -619,11 +619,15 @@ def main(build_dir):
     names_at = [a[0] for a in addr]
     six += table("ClueAt", [names_at.index(c[0]) for c in CLUES])
     ledger = LEDGER + [("CLUE" if (k, n) == (0, 0) else "", part) for k, c in enumerate(CLUES) for n, part in enumerate(c[1:])]
-    door = addr[names_at.index("CHAPEL")]
-    assert tuple(door[1:4]) == (3, 12, 29), "the chapel has moved: work out SURFX and SURFY in openworld.asm again"
-    six += ["; The first door of the old wire: where the chapel's address stands.",
-            "DOORR   = %d" % door[1], "DOORC   = %d" % (door[1] % ACROSS), "DOORW   = %d" % (door[1] // ACROSS),
-            "DOORX   = %d" % door[2], "DOORY   = %d" % door[3]]
+    # The old wire's four doors stand where these addresses do. Where the van
+    # comes up beside each (DSX, DSY, DSF in openworld.asm) was worked out from
+    # the rooms' walls, so it must be worked out again if one of these moves.
+    doors = [("CHAPEL", (3, 12, 29)), ("ICEHOUSE", (18, 16, 77)), ("ORCHARD", (39, 24, 25)), ("KILN ROW", (54, 16, 21))]
+    six.append("; The old wire's doors: the room and the place in it.")
+    for n, (name, was) in enumerate(doors):
+        door = addr[names_at.index(name)]
+        assert tuple(door[1:4]) == was, name + " has moved: work out DSX, DSY and DSF in openworld.asm again"
+        six += ["DOOR%dR  = %d" % (n, door[1]), "DOOR%dX  = %d" % (n, door[2]), "DOOR%dY  = %d" % (n, door[3])]
     pier = [k for k, a in enumerate(addr) if a[0] == "PIER 3"][0]
     six.append("PIER3   = %d" % pier)
     six.append("PIER3R  = %d" % addr[pier][1])
