@@ -7,8 +7,9 @@ Asked for by Michael on 2026-12-12, beyond the games themselves.
 - [x] A manual for the arcade game, written as the firm's handbook for new drivers: `site/manual.html`, 2026-12-12. It prints as an A5 booklet.
 - [x] A second manual for the open-world game: `site/handbook-2.html`, 2026-12-13. One manual for each game (Michael, 2026-12-12).
 - [ ] Pictures for the manual in the painting's style: the van, a driver, the townspeople.
-- [ ] Box art, front and back.
-- [ ] A cartridge label.
+- [x] Box art, front and back: `site/print/`, made by `tools/print_art.py`, 2026-12-13.
+- [x] A cartridge label and an end label: the same.
+- [ ] A box and labels for the open-world game, once it has a name of its own.
 - [ ] A printable map of the arcade town, as a PDF.
 - [ ] Play it on a real Atari 2600.
 - [ ] Find why the first frame of each game is 263 TV lines.

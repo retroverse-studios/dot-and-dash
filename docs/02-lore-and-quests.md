@@ -1,18 +1,17 @@
 # The town, its history and its quests
 
-The story was agreed by Michael on 2026-12-13: a telegraph firm, a wire
-under the town, and a book of secrets. The details are still a draft, and
-nothing here is built. It turns the four ideas in
-[`01-spec.md`](01-spec.md) (the police, a rival, a crime boss, something
-hidden) into one story, so the open-world game has something to find.
+Agreed by Michael on 2026-12-13, after he read it: the story, the four
+quests, the order to build them in, and the names. Nothing here is built.
+It turns the four ideas in [`01-spec.md`](01-spec.md) (the police, a rival,
+a crime boss, something hidden) into one story, so the open-world game has
+something to find.
 
 **The quests are there to find, not to follow** (Michael, 2026-12-13). A
 player who only wants to deliver parcels and buy everything can do that and
 never go below the street. No clue is forced on the player, no job needs a
 quest, and the options screen can switch the police and the rival off.
 
-Every name below is a suggestion. Names that go on screen fit the text
-line: 12 letters at most.
+Names that go on screen fit the text line: 12 letters at most.
 
 ## The idea in one paragraph
 
@@ -57,8 +56,49 @@ owns what, and where the factory owners' missing payroll of 1899 went.
 
 ## The quests
 
-Each is one milestone of work, in the order I would build them. Each adds
-to the game by itself, so we can stop after any of them.
+Each is one milestone of work. The numbers are the order they are
+**built** in, smallest first, and each adds to the game by itself, so we
+can stop after any of them. The player does not meet them in that order.
+
+### How the player finds them
+
+Nothing announces a quest. Each one starts from something the player was
+going to do anyway.
+
+| Quest | How it starts | When |
+| --- | --- | --- |
+| The police | Drive badly. The line says `HALE IS ABOUT` | From the first shift |
+| Pronto | A red van is seen in the street, then a job is lost to it | From the second shift |
+| Mr Finch | A pickup at `PIER 3` reads `PLAIN PARCEL` | Once the Docks are bought |
+| The old wire | A customer says a line of the old story in place of `PAID` | From rank DRIVER, anywhere |
+
+So a player in Old Town meets the police and Pronto first because they are
+in every street, Finch when they buy the Docks, and the old wire's clues
+wherever they happen to deliver. The clues can be heard in any order. Only
+two things depend on another: Finch's parcels need the police, because the
+risk is the point of them, and the last door needs clues from all four
+districts.
+
+### The ledger
+
+One screen that says where the firm stands, so a player coming back after
+a week can pick the game up again. It opens from the depot, and from the
+map by pushing the stick down. It has three pages, turned with left and
+right.
+
+| Page | Lines |
+| --- | --- |
+| **The shift** | The job in hand and its address. Jobs done and lost this shift. Pay this shift. Bumps. Fines paid |
+| **The firm** | The bank. Rank. Vehicles owned. Districts open. Shifts worked. Best shift's pay. Parcels delivered in all |
+| **The notebook** | A line for each quest found, and nothing for those not yet found: `HALE: WARNED`, `PRONTO: 3-1`, `FINCH: TRUSTS`, `OLD WIRE 4/10`. Fire on the old wire shows the clues heard, word for word |
+
+The end of a shift shows the first page as its report card, then the rank.
+An ending of the old wire shows the second and third pages, then which of
+the three endings it was.
+
+**Cost:** one screen in the front bank's style, and about eight more saved
+bytes for the counts. Built with quest 1, since the police give it its
+first numbers. The first two pages are worth having even with no quests.
 
 ### 1. The police: heat
 
@@ -184,9 +224,8 @@ A small sealed booklet, *What the Firm Does Not Tell New Drivers*.
   pointer, the answer. The answers are printed in Morse, so even the last
   page takes a little work.
 
-## What I need from you
+## Settled
 
-1. ~~Does the story suit you?~~ Yes, 2026-12-13.
-2. **Which quests, and in what order?** My order is police, rival, Finch,
-   the old wire.
-3. **The names:** Keywick, Tapper, Dash, Hale, Finch, Pronto.
+Michael, 2026-12-13: the story suits; build in the order police, rival,
+Finch, the old wire; the names stand (Keywick, Tapper, Dash, Hale, Finch,
+Pronto); and the game needs a report card, which is the ledger above.

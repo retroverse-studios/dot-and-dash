@@ -15,7 +15,12 @@ cartoon style line in place of its airbrush one.
 | --- | --- | --- | --- |
 | `hero.png` | 1344x768 | 47 | The van came out side-on at street level, not seen from above, and has no parcel on its roof |
 
-`site/assets/hero.jpg` is the same picture saved as a JPEG.
+| `box.png` | 832x1216 | 47 | The box and label painting. Same style and negative lines, with this scene: "a small bright yellow courier delivery van with a parcel tied on its roof rack speeding towards the viewer down a rain-wet street at night, a little town of blocky colourful buildings lit with neon signs in pink, blue, green and orange rising on both sides, glowing yellow windows, reflections on the road, a few tiny pedestrians on the pavement, starry sky above". Picked from seeds 47, 48, 49, 147, 247 and 347. The shop signs carry scribbles where the model tried to write |
+
+`site/assets/hero.jpg` is the first picture saved as a JPEG.
+
+`tools/print_art.py` sets the type over `box.png` and writes the box and
+the two cartridge labels to `site/print/`.
 
 ## The colours
 

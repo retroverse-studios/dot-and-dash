@@ -15,6 +15,7 @@ Some people in the Atari 2600 scene would rather not play or support games made 
 - **Sound.** Chose the few sound effects' numbers. No one has judged them by ear except me in play.
 - **Site and manual.** Built the web page in [`site/`](site/) and wrote the arcade game's manual, [`site/manual.html`](site/manual.html), and the open-world game's, [`site/handbook-2.html`](site/handbook-2.html).
 - **The van model.** Wrote the 3D model of the van in [`model/`](model/) as an OpenSCAD file and built the STL from it. It has been looked at as pictures and has not been printed.
+- **Box and labels.** A generative image model painted the box picture, [`art/box.png`](art/box.png), and a model wrote [`tools/print_art.py`](tools/print_art.py), which sets the type and makes the box and cartridge labels in [`site/print/`](site/print/). A model picked the painting from six candidates.
 
 More than one model may be used as the work goes on.
 
