@@ -4,13 +4,13 @@ Some people in the Atari 2600 scene would rather not play or support games made 
 
 ## Where the project is
 
-*Dot & Dash* is two games in the making. The arcade game is an 8K cartridge that plays: a title, a small town of four rooms, parcel jobs against a clock, a map, and a score. The open-world game is a 32K cartridge still being built: it plays from a title through shifts of jobs in a town of sixty rooms, with a depot where pay buys vehicles and permits, and it saves to a SaveKey. There is a web page, a handbook for each game, one painting, and no box or label yet.
+*Dot & Dash* is two games in the making. The arcade game is an 8K cartridge that plays: a title, a small town of four rooms, parcel jobs against a clock, a map, and a score. The open-world game is a 32K cartridge that plays from a title through shifts of jobs in a town of sixty rooms, with a depot where pay buys vehicles and permits, four quests, a notebook, and saving to a SaveKey. Both games work and neither is final: the numbers in them are first guesses, to be changed after more play. There is a web page, a handbook for each game, two paintings, a box and labels for the arcade game, and a model of the van to print. [`MAKING-OF.md`](MAKING-OF.md) tells the order it all happened in.
 
 ## What generative AI models did
 
-- **Design.** Drafted the brief ([`BRIEF.md`](BRIEF.md)), the draft specification ([`docs/01-spec.md`](docs/01-spec.md)), the prior-art list and the README, and proposed many of the details in them.
+- **Design.** Drafted the brief ([`BRIEF.md`](BRIEF.md)), the draft specification ([`docs/01-spec.md`](docs/01-spec.md)), the town's history and quests ([`docs/02-lore-and-quests.md`](docs/02-lore-and-quests.md)), the prior-art list, the README and the making-of page, and proposed many of the details in them.
 - **Code.** Wrote all of the 6507 assembly for the look test ([`look-test/`](look-test/)), the arcade game ([`arcade/`](arcade/)), the text-line test ([`text-test/`](text-test/)), the town test ([`town-test/`](town-test/)) and the open-world game ([`open-world/`](open-world/)), and the Python tools that turn text drawings of rooms into tables for the cartridge.
-- **Tests.** Ran each build in an emulator with no window, counted the TV lines of every frame, and drove the van by script to check rooms, walls, traffic, people, jobs, the clock and the end of a game. Wrote a model of the SaveKey's memory chip so that saving could be checked the same way.
+- **Tests.** Ran each build in an emulator with no window, counted the TV lines of every frame, and drove the van by script to check rooms, walls, traffic, people, jobs, the clock, the end of a game, and each step of the four quests. Wrote a model of the SaveKey's memory chip so that saving could be checked the same way.
 - **Pictures.** The rooms, the van, the car and the title's letters were drawn as text and numbers by a model. The painting at the top of the web page was made by a generative image model run on my own machine. [`art/README.md`](art/README.md) has the prompt.
 - **Sound.** Chose the few sound effects' numbers. No one has judged them by ear except me in play.
 - **Site and manual.** Built the web page in [`site/`](site/) and wrote the arcade game's manual, [`site/manual.html`](site/manual.html), and the open-world game's, [`site/handbook-2.html`](site/handbook-2.html).
@@ -21,7 +21,7 @@ More than one model may be used as the work goes on.
 
 ## What I did
 
-I brought the idea and chose what the game is: a courier's van seen from above, rooms that flip at the edges, no ARM chip, the name, the firm, the map on held fire, city limits in place of a town that wraps round, two games in place of one. I played each build of the look test in Stella and said what should change: the van's size when it turns, smaller buildings, people who are given way to, the clock.
+I brought the idea and chose what the game is: a courier's van seen from above, rooms that flip at the edges, no ARM chip, the name, the firm, the map on held fire, city limits in place of a town that wraps round, two games in place of one, a plain 32K cartridge, a notebook in the game. I played each build in Stella and said what should change: the van's size when it turns, smaller buildings, people who are given way to, the clock, how pay is worked out, a map that opens on a press. I read the town's history and quests and agreed them before they were built.
 
 I am a long-time watcher of the 2600 scene who makes things with AI. I am not an expert on this machine. The people credited in [`PRIOR-ART.md`](PRIOR-ART.md) are.
 
@@ -33,12 +33,12 @@ The tools: the [dasm](https://dasm-assembler.github.io/) assembler, the [Stella]
 
 ## How the work is checked
 
-- I play the builds. I played each stage of the look test in Stella, and what I said after each one changed the next. I have played the arcade build in the browser, and the wrapping town and the level chooser on the title came from that.
-- Every build is run in an emulator with no window, and every frame must be 262 TV lines. One frame at the start of each game is 263; the cause is not yet found.
+- I play the builds. I played each stage of the look test, the two later test cartridges and each step of the open-world game in Stella, and what I said after each one changed the next. I have played the arcade build in the browser, and the wrapping town and the level chooser on the title came from that. The old wire's quest has been played and checked a step at a time; playing it from the first clue to an ending in one sitting is next.
+- Every build is run in an emulator with no window, and every frame must be 262 TV lines. A frame at the start of each game is the wrong length; the cause is not yet found.
 - Scripted drives check that the van reaches every room, stops at walls and at the town's edge, gives way to people, bumps the car, collects and delivers a parcel, and that three lost parcels end the game.
 - The tool that makes the rooms refuses a town where a road leaves one room and meets a wall in the next.
 - Saving in the open-world game is checked against a model of the SaveKey's memory chip that a generative AI model also wrote, so the two could share a mistake; a real SaveKey, and Stella's, are the next things to try it with.
-- Nothing has run on a real Atari 2600 yet.
+- A Harmony cartridge on a real Atari 2600 is the next place I will play it.
 
 ## The project history
 
