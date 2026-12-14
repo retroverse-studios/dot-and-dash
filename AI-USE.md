@@ -34,6 +34,7 @@ The tools: the [dasm](https://dasm-assembler.github.io/) assembler, the [Stella]
 ## How the work is checked
 
 - I play the builds. I played each stage of the look test, the two later test cartridges and each step of the open-world game in Stella, and what I said after each one changed the next. I have played the arcade build in the browser, and the wrapping town and the level chooser on the title came from that. The old wire's quest has been played and checked a step at a time; playing it from the first clue to an ending in one sitting is next.
+- The web page is opened in a browser with no window, each game is switched on, and a picture is taken. For the open-world game a script also pressed the keys and drove the van into the town.
 - Every build is run in an emulator with no window, and every frame must be 262 TV lines. A frame at the start of each game is the wrong length; the cause is not yet found.
 - Scripted drives check that the van reaches every room, stops at walls and at the town's edge, gives way to people, bumps the car, collects and delivers a parcel, and that three lost parcels end the game.
 - The tool that makes the rooms refuses a town where a road leaves one room and meets a wall in the next.

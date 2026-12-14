@@ -53,4 +53,8 @@ check: $(ROM)
 clean:
 	rm -rf build
 
-.PHONY: all run check clean
+# Copy the ROM to the web page's folder.
+publish: $(ROM)
+	cp $(ROM) ../site/open-world.bin
+
+.PHONY: all run check clean publish

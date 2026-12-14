@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dot &amp; Dash: a courier game for the Atari 2600</title>
-<meta name="description" content="Dot & Dash: drive a courier's van round a town of coloured blocks on the Atari 2600. Play the arcade game in your browser. An open-world game is on the way.">
+<meta name="description" content="Dot & Dash: drive a courier's van round a town of coloured blocks on the Atari 2600. Play the arcade game and the open-world game in your browser.">
 <meta property="og:title" content="Dot & Dash: Atari 2600">
 <meta property="og:description" content="Drive a courier's van round a town of coloured blocks. Play the arcade game in your browser.">
 <meta property="og:type" content="website">
@@ -88,6 +88,9 @@ table.controls td:first-child { white-space:nowrap; font-weight:800; color:var(-
 kbd { background:#0b0d1f; border:1px solid var(--line); border-radius:.3rem; padding:.05rem .4rem; font:700 .85rem var(--body); }
 .switches { display:flex; gap:.5rem; flex-wrap:wrap; }
 .switches .btn { padding:.55rem .8rem; font-size:.9rem; }
+.switches.pick { margin:0 0 1rem; }
+.switches.pick .btn[aria-pressed=true] { background:var(--van); color:#0b0d1f; border-color:var(--van); }
+.switches .btn[hidden] { display:none; }
 
 .shots { display:grid; grid-template-columns:repeat(3,1fr); gap:1rem; }
 figure { margin:0; } figure img { border:2px solid var(--line); border-radius:.6rem; image-rendering:pixelated; width:100%; }
@@ -113,13 +116,14 @@ footer { margin-top:3.5rem; border-top:1px solid var(--line); padding:1.6rem 0 2
 
 <section class="hero" style="padding:0">
   <div class="wrap">
-    <div class="pill"><b>Arcade game: play it now</b> · Open world: coming</div>
+    <div class="pill"><b>Two games: play them now</b></div>
     <h1>Dot <i>&amp;</i> Dash</h1>
     <div class="morse" aria-hidden="true"><span class="dot"></span><span class="dash"></span></div>
     <p class="lede">A courier game for the Atari 2600. Drive the firm's van round a town of coloured blocks, find the blinking address, and get the parcel there before the clock runs out.</p>
     <div class="buttons">
       <a class="btn go" href="#play">Play in your browser</a>
-      <a class="btn" href="dot-and-dash.bin" download>Download the ROM (8K)</a>
+      <a class="btn" href="dot-and-dash.bin" download>Arcade ROM (8K)</a>
+      <a class="btn" href="open-world.bin" download>Open-world ROM (32K)</a>
     </div>
   </div>
 </section>
@@ -128,7 +132,7 @@ footer { margin-top:3.5rem; border-top:1px solid var(--line); padding:1.6rem 0 2
 
 <section id="games">
   <h2><span>Two games</span></h2>
-  <p class="sub">One town, told twice: a small arcade cartridge now, and a big one to follow.</p>
+  <p class="sub">One town, told twice: a small arcade cartridge and a big one.</p>
   <div class="games">
     <div class="card a">
       <div class="tag">Playable test build</div>
@@ -145,9 +149,9 @@ footer { margin-top:3.5rem; border-top:1px solid var(--line); padding:1.6rem 0 2
       <a class="btn" href="manual.html">Read the manual</a>
     </div>
     <div class="card b">
-      <div class="tag">Coming · being built</div>
+      <div class="tag">Playable · still changing</div>
       <h3>The open world</h3>
-      <p>The same firm in a town big enough to get lost in. It plays from the title to the end of a shift, but it is not finished and not yet here to play. All of it may change.</p>
+      <p>The same firm in a town big enough to get lost in. It plays from the title through shift after shift. It is not final: the prices and the clocks are first guesses, and it may change after more play.</p>
       <ul>
         <li>Sixty rooms in four districts with their own look</li>
         <li>Named addresses, in words under the picture</li>
@@ -155,8 +159,9 @@ footer { margin-top:3.5rem; border-top:1px solid var(--line); padding:1.6rem 0 2
         <li>Rain, people on the pavements, and a map that shows the roads</li>
         <li>Your bank and what the firm owns, kept on a SaveKey or AtariVox</li>
         <li>A 32K cartridge with extra memory, and no ARM chip</li>
-        <li>Ideas on the table: a rival firm, the police, and rumours of something hidden under the town</li>
+        <li>A rival firm, the police, a customer with plain parcels, and something hidden under the town</li>
       </ul>
+      <a class="btn go" href="?game=open#play">Play it</a>
       <a class="btn" href="handbook-2.html">Read its handbook</a>
       <a class="btn" href="https://github.com/retroverse-studios/dot-and-dash/blob/main/docs/01-spec.md">Read the draft spec</a>
     </div>
@@ -164,8 +169,12 @@ footer { margin-top:3.5rem; border-top:1px solid var(--line); padding:1.6rem 0 2
 </section>
 
 <section id="play">
-  <h2><span>Play the arcade game</span></h2>
-  <p class="sub">This is a test build. It runs in a 2600 emulator in your browser and has not yet run on a real console.</p>
+  <h2><span>Play</span></h2>
+  <p class="sub">Both games run in a 2600 emulator in your browser. Choose one, then switch on.</p>
+  <div class="switches pick" role="group" aria-label="Which game">
+    <button class="btn" id="pick-arcade" type="button" aria-pressed="true">The arcade game</button>
+    <button class="btn" id="pick-open" type="button" aria-pressed="false">The open world</button>
+  </div>
   <div class="player">
     <div class="screen" id="screen" tabindex="0" aria-label="The game screen. Click it, then use the arrow keys and Space.">
       <canvas id="tv"></canvas>
@@ -175,20 +184,38 @@ footer { margin-top:3.5rem; border-top:1px solid var(--line); padding:1.6rem 0 2
       </div>
     </div>
     <div>
-      <h3>Controls</h3>
-      <table class="controls">
-        <tr><td>Arrows</td><td>Drive. On the title, left and right choose Easy, Normal or Hard</td></tr>
-        <tr><td><kbd>Space</kbd></td><td>Fire: start a game. Held while driving, the map</td></tr>
-        <tr><td><kbd>RESET</kbd></td><td>Back to the title</td></tr>
-      </table>
+      <div id="about-arcade">
+        <h3>Controls</h3>
+        <table class="controls">
+          <tr><td>Arrows</td><td>Drive. On the title, left and right choose Easy, Normal or Hard</td></tr>
+          <tr><td><kbd>Space</kbd></td><td>Fire: start a game. Held while driving, the map</td></tr>
+          <tr><td><kbd>RESET</kbd></td><td>Back to the title</td></tr>
+        </table>
+      </div>
+      <div id="about-open" hidden>
+        <h3>Controls</h3>
+        <table class="controls">
+          <tr><td>Arrows</td><td>Drive. On the options and at the depot, up and down choose a line</td></tr>
+          <tr><td><kbd>Space</kbd></td><td>Fire: go on, or buy the line. Driving, one press opens the map and another closes it. With the map up, right and left turn the notebook's pages</td></tr>
+          <tr><td><kbd>SELECT</kbd></td><td>Knock off early: straight to the end of the shift</td></tr>
+          <tr><td><kbd>RESET</kbd></td><td>Back to the title</td></tr>
+        </table>
+      </div>
       <h3>Console</h3>
       <div class="switches" role="group" aria-label="Console switches">
         <button class="btn" id="reset" type="button" disabled>RESET</button>
+        <button class="btn" id="select" type="button" disabled hidden>SELECT</button>
         <button class="btn" id="daynight" type="button" disabled>Night / day</button>
         <button class="btn" id="sound" type="button">Sound on</button>
       </div>
-      <h3>The job</h3>
-      <p class="small">A blinking dash marks an address, and a soft ping sounds while you are in its room. Drive onto it to collect the parcel, then find the next address and drive onto that. The bar at the top is the clock: yellow to collect, green to deliver, red when time is short. Under it are your score and the parcels you can still lose. The van cannot move while it touches a person. On the title, the last score is on the left and the best on the right, with the level under them. A gamepad works too. <a href="manual.html">The driver's handbook</a> has the rest.</p>
+      <div id="job-arcade">
+        <h3>The job</h3>
+        <p class="small">A blinking dash marks an address, and a soft ping sounds while you are in its room. Drive onto it to collect the parcel, then find the next address and drive onto that. The bar at the top is the clock: yellow to collect, green to deliver, red when time is short. Under it are your score and the parcels you can still lose. The van cannot move while it touches a person. On the title, the last score is on the left and the best on the right, with the level under them. A gamepad works too. <a href="manual.html">The driver's handbook</a> has the rest.</p>
+      </div>
+      <div id="job-open" hidden>
+        <h3>The job</h3>
+        <p class="small">The words under the picture name the address. Open the map to see where it is, drive there, collect, and deliver to the next address before the clock runs out. Pay goes to the bank, and at the depot the bank buys a scooter, a lorry and permits for more districts. Listen to what the customers tell you. On a cartridge the game saves to a SaveKey; this page has none, so the firm starts afresh each time you switch on. A gamepad works too. <a href="handbook-2.html">The firm's second handbook</a> has the rest.</p>
+      </div>
     </div>
   </div>
 </section>
@@ -202,7 +229,7 @@ footer { margin-top:3.5rem; border-top:1px solid var(--line); padding:1.6rem 0 2
     <figure><img src="assets/map.png" alt="Four blue blocks for the town's four rooms, with the van in one and a parcel mark in another" loading="lazy"><figcaption>The map, on held fire. The clock keeps running.</figcaption></figure>
   </div>
   <h3>The open world so far</h3>
-  <p class="sub">Pictures from the game being built. <a href="handbook-2.html">The firm's handbook</a> explains each one.</p>
+  <p class="sub">Pictures from the open-world game. <a href="handbook-2.html">The firm's handbook</a> explains each one.</p>
   <div class="shots" style="grid-template-columns:repeat(2,1fr)">
     <figure><img src="assets/ow-rain.png" alt="Rain falling on the main road of the big town" loading="lazy"><figcaption>Rain on the main road. The words under the picture name the job.</figcaption></figure>
     <figure><img src="assets/ow-depot.png" alt="The depot screen: BANK, TAKE VAN, SCOOTER, LORRY, DOCKS, WORKS, HEIGHTS, with prices" loading="lazy"><figcaption>The depot, where pay buys vehicles and districts.</figcaption></figure>
@@ -252,6 +279,14 @@ footer { margin-top:3.5rem; border-top:1px solid var(--line); padding:1.6rem 0 2
   var reset = document.getElementById('reset');
   var daynight = document.getElementById('daynight');
   var sound = document.getElementById('sound');
+  var select = document.getElementById('select');
+  // The two cartridges. ?game=open in the address chooses the open world.
+  var GAMES = {
+    arcade: { rom: 'dot-and-dash.bin', type: '8k', cover: 'assets/title.png' },
+    open: { rom: 'open-world.bin', type: '32k', cover: 'assets/ow-front-screens.png' }
+  };
+  var game = /[?&]game=open\b/.test(location.search) ? 'open' : 'arcade';
+  var running = false;
   if (!window.DotDashPlayer) {            // the player's script did not arrive
     power.disabled = true;
     status.textContent = 'The player did not load. Reload the page to try again.';
@@ -263,35 +298,59 @@ footer { margin-top:3.5rem; border-top:1px solid var(--line); padding:1.6rem 0 2
     worker: 'player/worker.js',
     keys: screen
   });
-  power.addEventListener('click', function () {
+  function run() {
     power.disabled = true;
     status.textContent = 'Loading...';
-    player.start().then(function () {
+    return player.start(GAMES[game].rom, GAMES[game].type).then(function () {
+      running = true;
       cover.hidden = true;
-      reset.disabled = daynight.disabled = false;
+      reset.disabled = select.disabled = daynight.disabled = false;
       screen.focus();
     }).catch(function (e) {
       power.disabled = false;
+      cover.hidden = false;
       status.textContent = 'The emulator could not start: ' + e.message;
     });
+  }
+  power.addEventListener('click', run);
+  // Choosing a game shows its controls. With the console on, it changes the cartridge.
+  function show() {
+    ['arcade', 'open'].forEach(function (g) {
+      document.getElementById('pick-' + g).setAttribute('aria-pressed', g === game ? 'true' : 'false');
+      document.getElementById('about-' + g).hidden = g !== game;
+      document.getElementById('job-' + g).hidden = g !== game;
+    });
+    select.hidden = game !== 'open';
+    cover.style.backgroundImage = 'url(' + GAMES[game].cover + ')';
+  }
+  ['arcade', 'open'].forEach(function (g) {
+    document.getElementById('pick-' + g).addEventListener('click', function () {
+      if (g === game) return;
+      game = g;
+      show();
+      if (running) run();
+    });
   });
-  // RESET is held while the button is down, as on the console, and for a
+  show();
+  // RESET and SELECT are held while the button is down, as on the console, and for a
   // tenth of a second at least: the game reads it once a frame.
-  (function () {
+  function hold(button, press) {
     var since = 0, isDown = false;
-    function down(e) { e.preventDefault(); if (!isDown) { isDown = true; since = Date.now(); player.reset(true); } }
+    function down(e) { e.preventDefault(); if (!isDown) { isDown = true; since = Date.now(); press(true); } }
     function up() {
       if (!isDown) return;
       isDown = false;
-      setTimeout(function () { player.reset(false); }, Math.max(0, 100 - (Date.now() - since)));
+      setTimeout(function () { press(false); }, Math.max(0, 100 - (Date.now() - since)));
       screen.focus();
     }
-    reset.addEventListener('pointerdown', down);
-    reset.addEventListener('pointerup', up);
-    reset.addEventListener('pointerleave', up);
-    reset.addEventListener('keydown', function (e) { if (e.key === ' ' || e.key === 'Enter') down(e); });
-    reset.addEventListener('keyup', up);
-  })();
+    button.addEventListener('pointerdown', down);
+    button.addEventListener('pointerup', up);
+    button.addEventListener('pointerleave', up);
+    button.addEventListener('keydown', function (e) { if (e.key === ' ' || e.key === 'Enter') down(e); });
+    button.addEventListener('keyup', up);
+  }
+  hold(reset, function (d) { player.reset(d); });
+  hold(select, function (d) { player.select(d); });
   // The Colour/B&W switch stays where it is put.
   var flipped = false;
   daynight.addEventListener('click', function () {

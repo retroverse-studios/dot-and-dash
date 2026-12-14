@@ -1,7 +1,7 @@
 {
   "name": "dot-and-dash-player",
   "private": true,
-  "description": "Builds site/player: the 6502.ts emulator (Stellerator, MIT) as two static scripts for the web page. The same as Long Haul's site/player-src, with the cartridge type set to 8K F8",
+  "description": "Builds site/player: the 6502.ts emulator (Stellerator, MIT) as two static scripts for the web page. The same as Long Haul's site/player-src, with the cartridge type set for each of the two games",
   "scripts": {
     "build": "esbuild player.js --bundle --minify --format=iife --outfile=../player/player.js --alias:fs=./empty.js --alias:path=./empty.js --alias:crypto=./empty.js && esbuild worker.js --bundle --minify --format=iife --outfile=../player/worker.js --alias:fs=./empty.js --alias:path=./empty.js --alias:crypto=./empty.js"
   },

@@ -4,12 +4,12 @@ A courier game for the **Atari 2600**. You drive the firm's van round a town of 
 
 **Play it:** https://dot-and-dash.retroverse.studio/
 
-**Status, 2026-12-12:** two games are planned.
+**Status, 2026-12-14:** two games, both playable on the page above. Neither is final.
 
 | | Where it is |
 | --- | --- |
 | **The arcade game**, an 8K cartridge | Plays as a test build: a title, four rooms that wrap round, traffic, people, parcel jobs against a clock that speeds up, a map on held fire, a score and three lives. Not yet run on a real console. [`arcade/`](arcade/) |
-| **The open-world game**, a 32K cartridge | Early: a title, options, a town of sixty rooms in four districts, jobs with named addresses, a clock, pay, a map that shows the roads, weather and times of day, an end to the shift, a depot where pay buys a scooter, a lorry and permits for more districts, and saving to a SaveKey or AtariVox. [`open-world/`](open-world/), [`docs/01-spec.md`](docs/01-spec.md) |
+| **The open-world game**, a 32K cartridge | Plays, and still changing: a title, options, a town of sixty rooms in four districts, jobs with named addresses, a clock, pay, a map that shows the roads, weather and times of day, an end to the shift, a depot where pay buys a scooter, a lorry and permits for more districts, four quests, a notebook, and saving to a SaveKey or AtariVox. [`open-world/`](open-world/), [`docs/01-spec.md`](docs/01-spec.md) |
 
 ## Read
 
@@ -43,6 +43,8 @@ make          build build/dotdash.bin
 make run      play it in Stella
 make publish  copy the ROM to the web page's folder
 ```
+
+The same three commands work in `open-world/`. The page's player takes either ROM: `?game=open` in the address chooses the open-world game.
 
 `python3 tools/check_page.py` opens the web page in headless Chrome, switches the player on and saves a screenshot.
 

@@ -5,9 +5,11 @@
 //
 //   DotDashPlayer.mount({ canvas, rom: 'dot-and-dash.bin', worker: 'player/worker.js',
 //                         keys: element, onState: fn })
-//   -> { start(), reset(down), select(down), colour(on), sound(on), resize(), stop() }
+//   -> { start(rom, type), reset(down), select(down), colour(on), sound(on), resize(), stop() }
 //
-// The cartridge is 8K with F8 bankswitching, set here rather than guessed.
+// start() with no arguments runs the arcade game, 8K with F8 bankswitching.
+// start('open-world.bin', '32k') runs the open-world game, 32K with F4
+// bankswitching and the Superchip's RAM. The type is set, not guessed.
 import * as stelleratorModule from '6502.ts/lib/web/embedded/stellerator/Stellerator';
 
 // The module is CommonJS and bundlers wrap its export in different ways.
@@ -20,6 +22,7 @@ function unwrap(m) {
 const Stellerator = unwrap(stelleratorModule);
 
 const VOLUME = 0.5;     // Stellerator's own default
+const TYPES = { '8k': 'bankswitch_8k_F8', '32k': 'bankswitch_32k_F4' };
 
 function mount({ canvas, rom, worker, keys, onState }) {
   const s = new Stellerator(canvas, worker, {
@@ -39,16 +42,16 @@ function mount({ canvas, rom, worker, keys, onState }) {
   });
   const panel = () => s.getControlPanel();
   const say = (state) => onState && onState(state);
-  let bytes = null;
+  const roms = {};      // each ROM is fetched once
   return {
-    async start() {
+    async start(file = rom, type = '8k') {
       say('loading');
-      if (!bytes) {
-        const r = await fetch(rom, { cache: 'no-cache' });
-        if (!r.ok) throw new Error(`Could not load ${rom}: ${r.status}`);
-        bytes = new Uint8Array(await r.arrayBuffer());
+      if (!roms[file]) {
+        const r = await fetch(file, { cache: 'no-cache' });
+        if (!r.ok) throw new Error(`Could not load ${file}: ${r.status}`);
+        roms[file] = new Uint8Array(await r.arrayBuffer());
       }
-      const state = await s.run(bytes, 'ntsc', { cartridgeType: 'bankswitch_8k_F8' });
+      const state = await s.run(roms[file], 'ntsc', { cartridgeType: TYPES[type] });
       if (state === 'error') throw s.lastError() || new Error('The emulator could not start the game.');
       say('running');
       s.resize();
