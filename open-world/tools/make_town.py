@@ -404,7 +404,8 @@ CLUE0 = len(MESSAGES)
 assert CLUE0 == 20, "the game expects the clues to start at message 20"
 for _, a, b in CLUES:
     MESSAGES += [a, b]
-MESSAGES += ["THE OLD WIRE", "CAVED IN", "A SHUT DOOR", "THE OFFICE", "THE COPYBOOK"]    # 36 to 40
+MESSAGES += ["THE OLD WIRE", "CAVED IN", "A SHUT DOOR", "THE OFFICE", "THE COPYBOOK",    # 36 to 40
+             "RANK FOUNDER", "FINCH PAYS", "PRONTO SHUTS"]                                 # 41 to 43: the endings
 
 # Forty addresses, ten to a district. Eight letters at most.
 NAMES = [
@@ -489,7 +490,7 @@ LEDGER = [
     ("NOTE", "NOTEBOOK"), ("HALE", "HALE   QUIET"), ("", "HALE WATCHES"), ("BLANK", ""),
     ("RIVAL", "RIVAL PRONTO"), ("WINS", "BEATEN    00"),
     ("FINCH", "FINCH   NODS"), ("", "FINCH TRUSTS"),
-    ("WIRE", "OLD WIRE 0/8"),
+    ("WIRE", "OLD WIRE 0/8"), ("FOUNDER", "RANK FOUNDER"),
 ]
 NAME = "DOT & DASH"
 AMP = "010 101 010 101 011"
@@ -628,6 +629,7 @@ def main(build_dir):
         door = addr[names_at.index(name)]
         assert tuple(door[1:4]) == was, name + " has moved: work out DSX, DSY and DSF in openworld.asm again"
         six += ["DOOR%dR  = %d" % (n, door[1]), "DOOR%dX  = %d" % (n, door[2]), "DOOR%dY  = %d" % (n, door[3])]
+    six += ["; Who will take the copy book.", "TAPPER  = %d" % names_at.index("LIBRARY"), "STATION = %d" % names_at.index("STATION")]
     pier = [k for k, a in enumerate(addr) if a[0] == "PIER 3"][0]
     six.append("PIER3   = %d" % pier)
     six.append("PIER3R  = %d" % addr[pier][1])
@@ -657,8 +659,9 @@ def main(build_dir):
         names.append(("Names   " if k == 0 else "        ") + ".byte " +
                      ",".join(str(ORDER.index(c) * 5) for c in a[0].ljust(8)) + "  ; " + a[0])
     open(os.path.join(build_dir, "names.inc"), "w").write("\n".join(names + msgs) + "\n")
-    out.append("MsgLo   .byte " + ",".join("<Msg%d" % i for i in range(len(MESSAGES))))
-    out.append("MsgHi   .byte " + ",".join(">Msg%d" % i for i in range(len(MESSAGES))))
+    # The messages stand one after another, 12 bytes each, so the game finds
+    # message n at Msg0 + 12n and needs no table of their places.
+    assert len(MESSAGES) <= 85
     open(os.path.join(build_dir, "text.inc"), "w").write("\n".join(out) + "\n")
 
     picture(cut, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "town.png"), addr)

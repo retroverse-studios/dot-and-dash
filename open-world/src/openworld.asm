@@ -60,7 +60,7 @@ heat    = RR+67         ; the police: low four bits how closely Hale watches, hi
 rival   = RR+68         ; high four bits: the shifts that beat Pronto. Low four: Mr Finch's trust
 shifts  = RR+69         ; shifts worked, two decimal digits
 clues   = RR+70         ; the old wire: a bit for each of eight things customers have said
-wire    = RR+71         ; kept: bit 5 the copy book is aboard, bit 4 the office is open. Not kept: bit 7: this room has a door of the old wire; bit 6: not yet looked; bits 1 and 2: which; bit 0: the van has just come up by it, and it stays shut until the van leaves
+wire    = RR+71         ; kept: bit 4 the office is open; bits 5 and 3 the copy book: 5 alone, aboard; 3 alone, given to Miss Tapper; both, to Sergeant Hale (given to Mr Finch, his trust is 15). Not kept: bit 7: this room has a door of the old wire; bit 6: not yet looked; bits 1 and 2: which; bit 0: the van has just come up by it, and it stays shut until the van leaves
 
         seg.u vars
         org $80
@@ -714,6 +714,12 @@ Start:
         sta ry
         lda #STARTY*10+STARTX
         sta room
+        ifconst TESTBOOK
+        lda #$30                ; a test build: the office open, the book aboard
+        sta wire-128
+        lda #TESTBOOK           ; and Mr Finch's trust
+        sta rival-128
+        endif
         lda wire                ; the depot's room has no door
         and #$38
         sta wire-128
@@ -1503,12 +1509,19 @@ Clock:  ldy optClock
         ldx #7                  ; TOO LATE with a parcel aboard. With none,
         lda job                 ; the rival firm collected it: PRONTO FIRST
         bne .late
-        ldx #18
+        lda wire                ; unless Sergeant Hale has shut Pronto: then
+        and #$28                ; the parcel waits
+        cmp #$28
+        bne .pron
+        lda #20
+        sta time
+        rts
+.pron   ldx #18
 .late   jsr Say
         lda #120
         sta msgT
-        ldx #3                  ; bank 6 counts it and makes the sound
-        jsr Far6
+        ldx #6                  ; bank 7 counts it and makes the sound
+        jsr Far7
         lda #3                  ; the next job is chosen after the picture
         sta pend
 .ck     rts
@@ -1558,7 +1571,8 @@ JobDone:
         sta sndC
         lda #15
         sta sndT
-        rts
+        ldx #5                  ; has the copy book come to someone who wants it?
+        jmp Far7                ; Bank 7.
 
 ; After the picture: choose the address that was asked for.
 NextJob:
@@ -1785,7 +1799,11 @@ Late:
         lda Bar0,y
         sta tb0
         lda frame               ; a clean drive: Hale looks away, a step
-        bne .cool               ; every four seconds
+        bne .cool               ; every four seconds. Never, once Mr Finch
+        lda rival               ; has the copy book
+        and #$0F
+        cmp #15
+        beq .cool
         lda heat
         and #$0F
         beq .cool
@@ -1955,9 +1973,20 @@ ResetCross:
 ; Show message X. Message 0 has the cash written in, 6 the pay, and 8 and 9
 ; the address's name.
 Say:    stx msgId
-        lda MsgLo,x
+        lda #0                  ; the messages are 12 bytes each, one after
+        sta ptr+1               ; another: twelve times the number
+        txa
+        asl
+        adc msgId
+        asl
+        rol ptr+1
+        asl
+        rol ptr+1
+        clc
+        adc #<Msg0
         sta ptr
-        lda MsgHi,x
+        lda ptr+1
+        adc #>Msg0
         sta ptr+1
         ldy #11
 .say    jsr GetName             ; the messages are in bank 4, with the names
@@ -3281,7 +3310,7 @@ Six:    dex                     ; bank 1 asks for one of seven things
         jmp CarLook
 .six3   dex
         bne .six4
-        jmp Missed
+        rts                     ; (was the clock running out: now in bank 7)
 .six4   dex
         bne .six5
         jmp FinchGet
@@ -3537,44 +3566,6 @@ CarLook:
         rts
 RCarCol: .byte $58,$AC,$0E,$C8
 
-; The clock ran out. With a parcel aboard it is lost; with none, Pronto
-; collected it and is paid for it.
-Missed: lda #6
-        sta sndC
-        lda #33
-        sta sndF
-        lda #20
-        sta sndT
-        lda job
-        beq .took
-        sed
-        clc
-        lda lostD
-        adc #1
-        sta lostD-128
-        cld
-        lda fireW               ; and if it was a plain parcel, it is gone
-        and #$BF
-        sta fireW-128
-        rts
-.took   lda fireW
-        tax
-        and #$0F
-        cmp #15
-        beq .tfin
-        inx
-        stx fireW-128
-.tfin   lda tgt                 ; a plain parcel left waiting: Mr Finch
-        cmp #PIER3              ; thinks the less of the firm
-        bne .trts
-        lda rival
-        tax
-        and #$0F
-        beq .trts
-        dex
-        stx rival-128
-.trts   rts
-
 ; Mr Finch, at Pier 3. Every parcel collected there is one of his: a plain
 ; parcel. Collecting it is noticed by the police. Delivered, it pays double
 ; and Mr Finch trusts the firm a little more; and if Sergeant Hale is
@@ -3585,11 +3576,18 @@ FinchGet:
         ldx tgt
         cpx #PIER3
         bne .fgset
+        tay
+        lda wire                ; Sergeant Hale has the copy book: Mr Finch
+        and #$28                ; is not at Pier 3 any more
+        cmp #$28
+        beq .fgone
+        tya
         ora #$40                ; a plain parcel is aboard
         sta fireW-128
         lda #19                 ; PLAIN PARCEL
         sta sayQ
         jmp Notice
+.fgone  tya
 .fgset  sta fireW-128
 .fgx    rts
 ; A delivery. First, the old wire: eight customers each know a line of the
@@ -3644,8 +3642,8 @@ FinchDrop:
         lda rival
         tax
         and #$0F
-        cmp #15
-        beq .fdt
+        cmp #14                 ; fifteen means he has the copy book
+        bcs .fdt
         inx
         stx rival-128
 .fdt    lda heat
@@ -3792,7 +3790,7 @@ BlkMask: .byte $10,$20,$40,$80,$80,$40,$20,$10,$08,$04,$02,$01,$01,$02,$04,$08,$
         BANK 7
 ; ===================================================================== bank 7
 ; The old wire: its doors, and the rooms below the town.
-Seven:  dex                     ; bank 1 asks for one of five things
+Seven:  dex                     ; bank 1 asks for one of seven things
         bmi DoorBall
         bne .sv2
         jmp UseDoor
@@ -3802,7 +3800,13 @@ Seven:  dex                     ; bank 1 asks for one of five things
 .sv3    dex
         bne .sv4
         jmp DoorHere
-.sv4    jmp Key
+.sv4    dex
+        bne .sv5
+        jmp Key
+.sv5    dex
+        bne .sv6
+        jmp Ending
+.sv6    jmp Missed
 
 ; The old wire's doors: four, one in each district, each where an address
 ; stands, and each open once a customer has said where it is. Below them
@@ -3873,8 +3877,12 @@ DoorBall:
         cmp #OFFICE
         bne .dbl
         lda wire                ; the office: the copy book, until taken
-        and #$20
+        and #$28
         bne .dbh
+        lda rival
+        and #$0F
+        cmp #15
+        beq .dbh
         lda #BOOKX
         sta ballX
         lda #BOOKY
@@ -4085,5 +4093,114 @@ Key:    lda room
         lda #1
         rts
 KeyPat: .byte 1,0,0,1
+
+        subroutine
+; A parcel has been collected or delivered. If the copy book is aboard and
+; this is the library, Pier 3 or the station, it is handed over, and the
+; town is different afterwards.
+;   Miss Tapper, at the library: the town reads its history, and the firm's
+;     rank is FOUNDER. She will not open to a firm Mr Finch trusts.
+;   Mr Finch, at Pier 3, if he trusts the firm: 500 in the bank, and
+;     Sergeant Hale never looks away again.
+;   Sergeant Hale, at the station: Mr Finch is taken, so no more plain
+;     parcels, and Pronto shuts, so no job is lost to it.
+Ending: lda wire
+        and #$28
+        cmp #$20
+        bne .e0
+        lda rival
+        and #$0F
+        tay                     ; Mr Finch's trust
+        ldx tgt
+        ifconst TESTEND
+        ldx #TESTEND            ; a test build: every address is this one
+        endif
+        cpx #TAPPER
+        bne .e1
+        cpy #4
+        bcs .e0
+        lda wire
+        and #$DF
+        ora #$08
+        sta wire-128
+        lda #41                 ; RANK FOUNDER
+        bne .esay
+.e1     cpx #PIER3
+        bne .e2
+        cpy #4
+        bcc .e0
+        lda wire
+        and #$D7
+        sta wire-128
+        lda rival
+        ora #$0F
+        sta rival-128
+        sed
+        clc
+        lda cash
+        adc #$05
+        bcc .e99
+        lda #$99
+.e99    sta cash
+        cld
+        lda #42                 ; FINCH PAYS
+        bne .esay
+.e2     cpx #STATION
+        bne .e0
+        lda wire
+        ora #$28
+        sta wire-128
+        lda rival
+        and #$F0
+        sta rival-128
+        lda #43                 ; PRONTO SHUTS
+.esay   sta sayQ
+        lda #60
+        sta sndT
+        lda #12
+        sta sndC
+        lda #7
+        sta sndF
+.e0     rts
+
+; The clock ran out. With a parcel aboard it is lost; with none, Pronto
+; collected it and is paid for it.
+Missed: lda #6
+        sta sndC
+        lda #33
+        sta sndF
+        lda #20
+        sta sndT
+        lda job
+        beq .took
+        sed
+        clc
+        lda lostD
+        adc #1
+        sta lostD-128
+        cld
+        lda fireW               ; and if it was a plain parcel, it is gone
+        and #$BF
+        sta fireW-128
+        rts
+.took   lda fireW
+        tax
+        and #$0F
+        cmp #15
+        beq .tfin
+        inx
+        stx fireW-128
+.tfin   lda tgt                 ; a plain parcel left waiting: Mr Finch
+        cmp #PIER3              ; thinks the less of the firm
+        bne .trts
+        lda rival
+        tax
+        and #$0F
+        beq .trts
+        cmp #15                 ; not once he has the copy book
+        beq .trts
+        dex
+        stx rival-128
+.trts   rts
 
         STUB 7

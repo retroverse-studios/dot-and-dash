@@ -32,6 +32,14 @@ build/testcycle.bin: src/openworld.asm src/ledger.asm build/town.inc
 build/testrich.bin: src/openworld.asm src/ledger.asm build/town.inc
 	dasm src/openworld.asm -Ibuild -Isrc -I$(DASM_INC) -f3 -v0 -DTESTRICH=1 -DTESTJOB=1 -o$@ -sbuild/testrich.sym
 
+# The endings: the copy book aboard, every address counted as address E, and
+# Mr Finch's trust T. make build/testend.bin E=3 T=0 (3 the library, 17 Pier 3,
+# 39 the station).
+E ?= 3
+T ?= 0
+build/testend.bin: src/openworld.asm src/ledger.asm build/town.inc
+	dasm src/openworld.asm -Ibuild -Isrc -I$(DASM_INC) -f3 -v0 -DTESTJOB=1 -DTESTBOOK=$(T) -DTESTEND=$(E) -o$@ -sbuild/testend.sym
+
 # Every clue heard, so the chapel's door is open from the start.
 build/testwire.bin: src/openworld.asm src/ledger.asm build/town.inc
 	dasm src/openworld.asm -Ibuild -Isrc -I$(DASM_INC) -f3 -v0 -DTESTWIRE=1 -o$@ -sbuild/testwire.sym

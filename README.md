@@ -17,7 +17,7 @@ A courier game for the **Atari 2600**. You drive the firm's van round a town of 
 | --- | --- |
 | [`BRIEF.md`](BRIEF.md) | The idea, what is settled and why, and what the 2600 can draw |
 | [`docs/01-spec.md`](docs/01-spec.md) | Draft specification for the open-world game. Not agreed |
-| [`docs/02-lore-and-quests.md`](docs/02-lore-and-quests.md) | The town's history and a draft of the quests for the open-world game. None is built |
+| [`docs/02-lore-and-quests.md`](docs/02-lore-and-quests.md) | The town's history and the four quests of the open-world game, with what was built and what changed |
 | [`model/README.md`](model/README.md) | The van as a model to print in 3D: an STL file and its OpenSCAD source |
 | [`arcade/README.md`](arcade/README.md) | The arcade game: how to build, play and check it |
 | [`look-test/README.md`](look-test/README.md) | The first test ROM, kept as it was when the look was judged |
@@ -26,6 +26,7 @@ A courier game for the **Atari 2600**. You drive the firm's van round a town of 
 | [`open-world/README.md`](open-world/README.md) | The open-world game so far: title, options, jobs with named addresses, a clock and pay in the town of sixty rooms, the end of the shift, the depot, and saving |
 | [`site/handbook-2.html`](site/handbook-2.html) | The open-world game's manual, written as the firm's second handbook |
 | [`PRIOR-ART.md`](PRIOR-ART.md) | The games this one learns from, and their makers |
+| [`MAKING-OF.md`](MAKING-OF.md) | The order things happened in: the test cartridges, the options turned down, and what changed after playing each step |
 | [`AI-USE.md`](AI-USE.md) | Which parts generative AI models made, what Michael did, and how the work is checked |
 | [`site/manual.html`](site/manual.html) | The arcade game's manual, as the firm's handbook for drivers. [Read it on the site](https://dot-and-dash.retroverse.studio/manual.html) |
 | [`TODO.md`](TODO.md) | Box, label, maps, a van to print |

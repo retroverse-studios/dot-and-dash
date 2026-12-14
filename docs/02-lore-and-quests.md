@@ -246,8 +246,17 @@ Morse but the name itself and its mirror image: dot, dash, dash, dot. The
 wire on the roof of every room below is drawn as exactly that, so the game
 does show the key, to anyone who has read `THE KEY IS` / `A RHYTHM` and
 looks up. The comics and the hints book can still say it outright. The
-book is carried as a saved bit, not as a parcel, so jobs go on. Next step:
-the three endings.
+book is carried as a saved bit, not as a parcel, so jobs go on.
+
+**Step five built 2026-12-14: the three endings.** Any job that stops at
+the library, Pier 3 or the station hands the book over. Differences from
+the table above: each ending shows one line (`RANK FOUNDER`, `FINCH PAYS`,
+`PRONTO SHUTS`); Mr Finch pays 500 and takes the book only at trust 4 or
+more; Miss Tapper refuses a firm he trusts that much, which is how his
+trust closes her door; Sergeant Hale's ending stops plain parcels and
+stops Pronto taking jobs, and the police carry on as before. Mr Finch's
+trust does not open a door of the passage. With this the four quests are
+all in the cartridge.
 
 **Cost:** the largest piece. Tunnel rooms and the notebook screen fit in
 the two empty banks. Saving grows by three or four bytes. Several

@@ -232,7 +232,14 @@ LRow:   sta WSYNC
         bcc .words
         inc tPF0
         bne .words
-.rank   lda own                 ; the rank, by what the firm has bought
+.rank   lda wire                ; Miss Tapper has the copy book: FOUNDER
+        and #$28
+        cmp #$08
+        bne .rbuy
+        lda #L_FOUNDER
+        sta tPF0
+        bne .words
+.rbuy   lda own                 ; the rank, by what the firm has bought
         and #$3E
         lsr
         tax
