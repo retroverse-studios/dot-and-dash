@@ -128,8 +128,7 @@ txtRow  = tPF0          ; the text line borrows these while it is drawn
 txtLine = tPF1
 txtTmp  = tPF2
 tod     ds 1            ; the part of the shift shown: 0 morning, 1 day, 2 dusk, 3 night
-todOld  ds 1            ; the part before, while one fades to the next
-blend   ds 1            ; frames of the fade left
+blend   ds 1            ; frames of the fade left, 0-63; its top two bits are the part before
 wet     ds 1            ; 1 it is raining
 slide   ds 1            ; dots the van will still slide on a wet road
 lastJoy ds 1            ; the way the stick last pointed
@@ -141,6 +140,7 @@ optGame ds 1            ; 0 easy, 1 normal, 2 hard, 3 custom
 optClock ds 1           ; 0 long, 1 normal, 2 short, 3 off
 optMark ds 1            ; 0 the map marks the address's room, 1 it does not
 optWx   ds 1            ; 0 dry, 1 changing, 2 wet
+optTown ds 1            ; bit 0 set: no police. Bit 1 set: no Pronto
 optLight ds 1           ; 0 the four parts of the shift, 1 day, 2 night
 optSound ds 1           ; 0 on, 1 off
 total   ds 2            ; pay over every shift since switching on, four digits
@@ -1509,11 +1509,14 @@ Clock:  ldy optClock
         ldx #7                  ; TOO LATE with a parcel aboard. With none,
         lda job                 ; the rival firm collected it: PRONTO FIRST
         bne .late
-        lda wire                ; unless Sergeant Hale has shut Pronto: then
-        and #$28                ; the parcel waits
+        lda optTown             ; unless Pronto is switched off, or Sergeant
+        and #2                  ; Hale has shut it: then the parcel waits
+        bne .pwait
+        lda wire
+        and #$28
         cmp #$28
         bne .pron
-        lda #20
+.pwait   lda #20
         sta time
         rts
 .pron   ldx #18
@@ -1882,8 +1885,11 @@ TimeOfDay:
         sta tod
         cpx #$FF                ; the shift's first frame: nothing to fade from
         beq .tsame
-        stx todOld
-        lda #63
+        txa                     ; the part before, into the top two bits
+        lsr
+        ror
+        ror
+        ora #63
         sta blend
         ldx tod
         beq .tsame              ; morning comes only by the switch: no words
@@ -1895,6 +1901,7 @@ TimeOfDay:
         lda #120
         sta msgT
 .tsame  lda blend
+        and #$3F
         beq .tnew
         dec blend
         lsr
@@ -1906,7 +1913,11 @@ TimeOfDay:
         and #3
         cmp tPF0
         bcs .tnew
-        lda todOld
+        lda blend
+        asl
+        rol
+        rol
+        and #3
         rts
 .tnew   lda tod
         rts
@@ -2291,6 +2302,10 @@ Cold:   sei
         lda #$99                ; a test build: money for everything
         sta total
         endif
+        ifconst TESTWINS
+        lda #$30                ; a test build: three shifts have beaten Pronto
+        sta rival-128
+        endif
 Title:  ldx #$FF
         txs
         lda #0
@@ -2351,7 +2366,9 @@ EndShift:
         dex
         bne .ptook
         cld
-.pgot   jsr Beat                ; a shift that beat Pronto is counted
+.pgot   jsr Gone                ; a shift that beat Pronto is counted,
+        bcs .pwon               ; if there is a Pronto
+        jsr Beat
         bcc .pwon
         lda rival
         cmp #$F0
@@ -2444,6 +2461,16 @@ FOver:  sta WSYNC
         jsr DarkSave            ; what was bought and chosen is kept
         jmp Boot                ; bank 1 starts the shift
 
+; Is there no Pronto? Carry set if it is switched off, or Hale has shut it.
+Gone:   lda optTown
+        lsr
+        lsr
+        bcs .gone
+        lda wire
+        and #$28
+        cmp #$28
+.gone   rts
+
 ; Did the shift's cash match or beat Pronto's pay? Carry set if so.
 Beat:   lda cash
         cmp ppay
@@ -2513,7 +2540,7 @@ Save:   jsr KStart
         jsr KPut
         lda #$44                ; two bytes to know our own save by
         jsr KPut
-        lda #$29
+        lda #$2A
         jsr KPut
         ldy #0
         sty tPF2                ; the bytes added up, to check them by
@@ -2557,7 +2584,7 @@ Load:   jsr KStart
         bne .lbad
         clc
         jsr KGet
-        cmp #$29
+        cmp #$2A
         bne .lbad
         ldy #0
         sty tCol
@@ -2753,7 +2780,7 @@ FLogic: lda #0
 .ocur   stx cur
         rts
 .odown  inx
-        cpx #6
+        cpx #7
         bcc .ocur
         rts
 .oright inc opt,x
@@ -2777,8 +2804,10 @@ FLogic: lda #0
         sta optMark
         lda PreWx,y
         sta optWx
+        lda PreTown,y
+        sta optTown
         rts
-.ocust  cpx #4                  ; the clock or the mark changed by hand
+.ocust  cpx #5                  ; the clock or the mark changed by hand
         bcs .lrts2
         lda #3
         sta optGame
@@ -2807,10 +2836,10 @@ Depot:  lda SWCHA
         sed
         sec
         lda total+1
-        sbc PriceLo,x
+        sbc PriceLo,y
         sta total+1
         lda total
-        sbc PriceHi,x
+        sbc PriceHi,y
         sta total
         cld
         lda own
@@ -2852,11 +2881,19 @@ Depot:  lda SWCHA
         sta own
         rts
 ; Can the firm pay for thing X? Carry set if so.
-CanBuy: lda total
-        cmp PriceHi,x
+CanBuy: txa                     ; Y is the price's place in the list: the
+        tay                     ; thing itself, or for the Heights, once
+        cpx #4                  ; three shifts have beaten Pronto, the
+        bne .cp                 ; half price it sells its permit for
+        lda rival
+        cmp #$30
+        bcc .cp
+        iny
+.cp     lda total
+        cmp PriceHi,y
         bne .cb
         lda total+1
-        cmp PriceLo,x
+        cmp PriceLo,y
 .cb     rts
 FVeh:   lda own
         asl
@@ -2865,8 +2902,8 @@ FVeh:   lda own
         and #3
         rts
 ItemBit: .byte $10,$20,$02,$04,$08  ; scooter, lorry, Docks, Works, Heights
-PriceHi: .byte $01,$01,$00,$01,$01
-PriceLo: .byte $00,$50,$60,$20,$80
+PriceHi: .byte $01,$01,$00,$01,$01,$00
+PriceLo: .byte $00,$50,$60,$20,$80,$90
 VehBit: .byte $01,$10,$20
 VehTop: .byte $00,$40,$80
 RankOf: .byte 0,1,1,2,2,3
@@ -2908,10 +2945,12 @@ FillDep:
         adc #S_OWN
         bne .dshow
 .dnot   jsr CanBuy
+        tya                     ; the price's place in the list
+        pha
         ldy #$C8                ; green if the bank will stretch to it
         bcs .dn2
         ldy #$44                ; red if not
-.dn2    txa
+.dn2    pla                     ; the price shown is the price asked
         clc
         adc #S_BUY
 .dshow  inx
@@ -2921,8 +2960,9 @@ FillDep:
 .dd     tax
         jmp .fcopy
 
-OptN:   .byte 3,4,2,3,3,2
-OptBase: .byte S_GAME,S_CLOCK,S_MARK,S_WEATHER,S_LIGHT,S_SOUND
+OptN:   .byte 3,4,2,3,4,3,2
+OptBase: .byte S_GAME,S_CLOCK,S_MARK,S_WEATHER,S_TOWN,S_LIGHT,S_SOUND
+PreTown: .byte 1,0,0             ; EASY has no police
 PreWx:  .byte 0,1,1
 PreClock: .byte 0,1,2
 PreMark: .byte 0,0,1
@@ -3053,7 +3093,7 @@ TitleScreen:
         dex
         bne .t3
         jmp FOver
-TBOT    = 36                    ; set by measuring
+TBOT    = 34                    ; set by measuring
 
 NameCol: .byte $1A,$1C,$1E,$2E,$3E
 ; Twenty rows of two TV lines, bottom row first.
@@ -3081,8 +3121,8 @@ TextScreen:
         dex
         bne .s2
         jmp FOver
-STOP    = 6
-SBOT    = 13                    ; set by measuring
+STOP    = 4
+SBOT    = 1                     ; set by measuring
 
 ; The words for row frow of the screen, into the line's twelve letters.
 Fill:   ldx frow
@@ -3096,9 +3136,6 @@ Fill:   ldx frow
         jmp FillDep
 .fopt   lda #$08
         sta tCol
-        txa
-        beq .fhead
-        dex
         cpx cur
         bne .fdim
         lda #$0E                ; the line the stick is on
@@ -3108,22 +3145,39 @@ Fill:   ldx frow
         adc opt,x
         tax
         bne .fcopy
-.fhead  lda #$1C
-        sta tCol
-        ldx #S_OPTIONS
-        beq .fcopy
 .fend   lda #$0C
         sta tCol
         lda EndStr,x
         tax
-        cpx #S_BEAT             ; the top line: who earned more
+        cpx #S_PRONTO           ; Pronto's pay: nothing if there is no Pronto
+        bne .fbeat
+        jsr Gone
+        bcc .fcopy
+        ldx #S_BLANK
         bne .fcopy
-        jsr Beat
+.fbeat  cpx #S_BEAT             ; the top line: who earned more
+        bne .fcopy
+        jsr Gone
+        bcc .fwho
+        ldx #S_OVER             ; or only that the shift is over
+        beq .fcopy
+.fwho   jsr Beat
         bcs .fcopy
         inx                     ; PRONTO WON
-.fcopy  lda FStrLo,x
+.fcopy  stx ptr                 ; the words are twelve bytes each, in order
+        txa
+        asl
+        adc ptr                 ; three times
+        ldx #0
+        stx ptr+1
+        asl
+        rol ptr+1
+        asl
+        rol ptr+1               ; twelve times
+        adc #<FStr0
         sta ptr
-        lda FStrHi,x
+        lda ptr+1
+        adc #>FStr0
         sta ptr+1
         ldy #11
 .fc2    lda (ptr),y
@@ -3151,7 +3205,9 @@ Fill:   ldx frow
         jsr PutBCD
         lda total+1
         jmp .flow
-.fpro   lda ppay
+.fpro   lda msgR                ; the line was left blank: there is no Pronto
+        beq .fdone
+        lda ppay
         ldy #8
         jsr PutBCD
         lda ppay+1
@@ -3192,12 +3248,12 @@ PutBCD: pha
         rts
 FTimes5: .byte 0,5,10,15,20,25,30,35,40,45
 
-; One line of text: fourteen TV lines to make it, then ten to show it.
+; One line of text: sixteen TV lines to make it, then ten to show it.
         align 256
 TextRow:
         sta WSYNC
-        lda #17
-        sta TIM64T
+        lda #19                 ; the busiest line (Pronto's pay) needs most
+        sta TIM64T              ; of this; one less and it runs over
         jsr Fill
 COL     set 0
         repeat 6
@@ -3433,8 +3489,9 @@ Bump6:  sed
         bcs .b99
         sta bumps-128
 .b99    cld
-Notice: lda optGame
-        beq .brts
+Notice: lda optTown
+        lsr
+        bcs .brts
         lda heat
         tax
         and #$0F
@@ -3556,6 +3613,13 @@ CarLook:
         lda RAdRoom,x
         cmp room
         bne .civil
+        lda optTown             ; no red van with Pronto switched off, or shut
+        and #2
+        bne .civil
+        lda wire
+        and #$28
+        cmp #$28
+        beq .civil
         lda #$44
         bne .cset
 .civil  lda room

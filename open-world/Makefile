@@ -32,6 +32,10 @@ build/testcycle.bin: src/openworld.asm src/ledger.asm build/town.inc
 build/testrich.bin: src/openworld.asm src/ledger.asm build/town.inc
 	dasm src/openworld.asm -Ibuild -Isrc -I$(DASM_INC) -f3 -v0 -DTESTRICH=1 -DTESTJOB=1 -o$@ -sbuild/testrich.sym
 
+# Money for everything, and three shifts that beat Pronto: its permit at half price.
+build/testwins.bin: src/openworld.asm src/ledger.asm build/town.inc
+	dasm src/openworld.asm -Ibuild -Isrc -I$(DASM_INC) -f3 -v0 -DTESTRICH=1 -DTESTWINS=1 -DTESTJOB=1 -o$@ -sbuild/testwins.sym
+
 # The endings: the copy book aboard, every address counted as address E, and
 # Mr Finch's trust T. make build/testend.bin E=3 T=0 (3 the library, 17 Pier 3,
 # 39 the station).

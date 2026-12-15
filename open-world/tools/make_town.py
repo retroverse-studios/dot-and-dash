@@ -460,21 +460,24 @@ def addresses(rooms):
 
 # The title, options and end-of-shift screens' words, 12 letters each.
 FRONT = [
-    ("OPTIONS", "OPTIONS"),
+    ("OVER", "SHIFT OVER"),
     ("GAME", "GAME    EASY"), ("", "GAME  NORMAL"), ("", "GAME    HARD"), ("", "GAME  CUSTOM"),
     ("CLOCK", "CLOCK   LONG"), ("", "CLOCK NORMAL"), ("", "CLOCK  SHORT"), ("", "CLOCK    OFF"),
     ("MARK", "MAP MARK  ON"), ("", "MAP MARK OFF"),
     ("WEATHER", "WEATHER  DRY"), ("", "WEATHER VARY"), ("", "WEATHER  WET"),
+    # who else is about: the police and the rival firm, each on or off
+    ("TOWN", "TOWN    BOTH"), ("", "TOWN  PRONTO"), ("", "TOWN  POLICE"), ("", "TOWN   QUIET"),
     ("LIGHT", "LIGHT  CYCLE"), ("", "LIGHT    DAY"), ("", "LIGHT  NIGHT"),
     ("SOUND", "SOUND     ON"), ("", "SOUND    OFF"),
     ("PRESS", "PRESS FIRE"), ("BLANK", ""),
-    ("OVER", "SHIFT OVER"), ("DELIV", "DELIVERED 00"), ("LOST", "LOST      00"),
-    ("PAY", "PAY     0000"), ("TOTAL", "BANK    0000"), ("BUMPS", "BUMPS     00"),
+    ("DELIV", "DELIVERED 00"), ("LOST", "LOST      00"),
+    ("PAY", "PAY     0000"), ("BUMPS", "BUMPS     00"),
     ("BEAT", "BEAT PRONTO"), ("", "PRONTO WON"), ("PRONTO", "PRONTO  0000"),
     ("RANK", "RANK TRAINEE"), ("", "RANK  DRIVER"), ("", "RANK  SENIOR"), ("", "RANK PARTNER"),
     ("BANK", "BANK    0000"),
     ("TAKE", "TAKE     VAN"), ("", "TAKE SCOOTER"), ("", "TAKE   LORRY"),
     ("BUY", "SCOOTER  100"), ("", "LORRY    150"), ("", "DOCKS     60"), ("", "WORKS    120"), ("", "HEIGHTS  180"),
+    ("", "HEIGHTS   90"),                  # Pronto's permit, at half price
     ("OWN", "SCOOTER  OWN"), ("", "LORRY    OWN"), ("", "DOCKS   OPEN"), ("", "WORKS   OPEN"), ("", "HEIGHTS OPEN"),
 ]
 # The ledger's words: the firm's report card, in its own bank.
@@ -491,6 +494,7 @@ LEDGER = [
     ("RIVAL", "RIVAL PRONTO"), ("WINS", "BEATEN    00"),
     ("FINCH", "FINCH   NODS"), ("", "FINCH TRUSTS"),
     ("WIRE", "OLD WIRE 0/8"), ("FOUNDER", "RANK FOUNDER"),
+    ("BOOK", "BOOK  ABOARD"), ("", "BOOK LIBRARY"), ("", "BOOK   FINCH"), ("", "BOOK    HALE"),
 ]
 NAME = "DOT & DASH"
 AMP = "010 101 010 101 011"
@@ -521,8 +525,9 @@ def front(build_dir):
         assert len(m) <= 12, m
         m = m if len(m) == 12 else m.center(12)
         out.append("FStr%-2d  .byte %s  ; %s" % (i, ",".join(str(ORDER.index(c) * 5) for c in m), m))
-    out.append("FStrLo  .byte " + ",".join("<FStr%d" % i for i in range(len(FRONT))))
-    out.append("FStrHi  .byte " + ",".join(">FStr%d" % i for i in range(len(FRONT))))
+    out.append("S_TOTAL = S_BANK")         # the same words
+    # No table of where each line is: they are twelve bytes each, in order,
+    # and the cartridge multiplies.
     out.append("; The name in big letters: five rows, bottom row first, six bytes across.")
     rows = []
     for r in range(5):

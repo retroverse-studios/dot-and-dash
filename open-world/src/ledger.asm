@@ -83,10 +83,10 @@ Ledger: lda #0
 ; What each row of each page says, and which number it shows.
 LRowStr: .byte L_SHIFT,L_DELIV,L_LOST,L_PAY,L_BUMPS,L_FINES,L_MINS,L_CASH
         .byte L_FIRM,L_BANK,L_RANK,L_SHIFTS,L_VEH,L_DIST,L_BLANK,L_CASH
-        .byte L_NOTE,L_HALE,L_RIVAL,L_WINS,L_FINCH,L_WIRE,L_BLANK,L_CASH
+        .byte L_NOTE,L_HALE,L_RIVAL,L_WINS,L_FINCH,L_WIRE,L_BOOK,L_CASH
 LRowNum: .byte 0,1,2,3,4,5,6,3
         .byte 0,7,8,9,11,12,0,3
-        .byte 0,13,0,14,15,16,0,3
+        .byte 0,13,0,14,15,16,17,3
 ; Where each number is kept, and whether it has four digits.
 K_MINS  = 6
 K_RANK  = 8
@@ -97,6 +97,7 @@ K_HALE  = 13
 K_WINS  = 14
 K_FINCH = 15
 K_WIRE  = 16
+K_BOOK  = 17
 LSrcLo: .byte 0,<delD,<lostD,<cash,<bumps,<heat,<(shift+1),<total,<own,<shifts,<clues,<own,<own,<heat,<rival,<rival,<clues
 LSrcHi: .byte 0,>delD,>lostD,>cash,>bumps,>heat,>(shift+1),>total,>own,>shifts,>clues,>own,>own,>heat,>rival,>rival,>clues
 LWide:  .byte 0,0,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0
@@ -188,9 +189,30 @@ LRow:   sta WSYNC
         clc
         adc tPF0
         sta tPF0
-        bne .words
+        jmp .words
 .unsaid lda #L_BLANK
         sta tPF0
+        jmp .words
+.book   lda rival               ; the copy book: where it is, once it is found
+        and #$0F
+        cmp #15
+        bne .bwire
+        lda #L_BOOK+2           ; Mr Finch has it
+        bne .bset
+.bwire  lda wire
+        and #$28
+        bne .bhas
+        lda #L_BLANK
+        bne .bset
+.bhas   ldx #L_BOOK             ; aboard
+        cmp #$20
+        beq .bx
+        inx                     ; in the library
+        cmp #$08
+        beq .bx
+        ldx #L_BOOK+3           ; with Sergeant Hale
+.bx     txa
+.bset   sta tPF0
         jmp .words
 .tab    lda lpage
         asl
@@ -224,7 +246,10 @@ LRow:   sta WSYNC
         bcc .words
         inc tPF0
         bne .words
-.nfinch cpy #K_HALE
+.nfinch cpy #K_BOOK
+        bne .nbook
+        jmp .book
+.nbook  cpy #K_HALE
         bne .words
         lda heat                ; Hale: quiet, or watching
         and #$0F
@@ -273,6 +298,8 @@ LRow:   sta WSYNC
         cpx #K_HALE
         beq .made
         cpx #K_FINCH
+        beq .made
+        cpx #K_BOOK
         beq .made
         lda LSrcLo,x
         sta ptr

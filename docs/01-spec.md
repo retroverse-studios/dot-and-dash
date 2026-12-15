@@ -130,7 +130,7 @@ All proposed.
 | Vehicle | Speed | Size | Carries | Notes |
 | --- | --- | --- | --- | --- |
 | The van | Middling | As now | 1 parcel | Where you start |
-| The scooter | Fast | Narrow enough for the alleys | 1 parcel | Short cuts through alleys |
+| The scooter | Fast | Narrow enough for the alleys | 1 parcel | Short cuts through alleys. Dropped 2026-12-15: being small and fast is enough |
 | The lorry | Slow | Wide | 3 parcels | Three deliveries from one collection |
 
 The scooter changes how the town is read, because the alleys become roads for it. The lorry changes the job. A vehicle is chosen at the depot at the start of a shift.

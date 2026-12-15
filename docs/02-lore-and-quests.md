@@ -121,8 +121,11 @@ crowded off the road. It falls slowly as you drive clean.
 because `HALE IS ABOUT` is thirteen letters. Notice shows as the colour of
 a new bar under the clock, which is also the shift's time. While Hale
 watches, his car is in every room, not some. The fine is 5. Rain has no rule
-of its own: the van already slides. EASY switches the police off, as the
-options screen has no line to spare.
+of its own: the van already slides. EASY switches the police off.
+
+**Added 2026-12-15:** the options screen has a TOWN line: BOTH, PRONTO (no
+police), POLICE (no Pronto) or QUIET (neither). EASY sets PRONTO. The screen
+lost its heading to make room.
 
 ### 2. The rival: Pronto
 
@@ -139,8 +142,11 @@ the text line says `PRONTO GOT IT` and the job is gone.
 the clock to collect is Pronto's clock, so there is no second one. The line
 says `PRONTO FIRST`, which fits. The red van shows only in the address's
 room when that clock is nearly out. Pronto's pay grows through the shift and
-by 12 for each job it takes. Wins are counted in the notebook. Not built:
-the half-price permit.
+by 12 for each job it takes. Wins are counted in the notebook.
+
+**Added 2026-12-15:** the half-price permit. It is the Heights, the dearest:
+90 in place of 180 once three shifts have beaten Pronto. With TOWN set to
+POLICE or QUIET there is no Pronto at all.
 
 ### 3. Mr Finch: plain parcels
 
