@@ -4,7 +4,7 @@ Some people in the Atari 2600 scene would rather not play or support games made 
 
 ## Where the project is
 
-*Dot & Dash* is two games in the making. The arcade game is an 8K cartridge that plays: a title, a small town of four rooms, parcel jobs against a clock, a map, and a score. The open-world game is a 32K cartridge that plays from a title through shifts of jobs in a town of sixty rooms, with a depot where pay buys vehicles and permits, four quests, a notebook, and saving to a SaveKey. Both games work and neither is final: the numbers in them are first guesses, to be changed after more play. There is a web page, a handbook for each game, two paintings, a box and labels for the arcade game, and a model of the van to print. [`MAKING-OF.md`](MAKING-OF.md) tells the order it all happened in.
+*Dot & Dash* is two games in the making. The arcade game is an 8K cartridge that plays: a title, a small town of four rooms, parcel jobs against a clock, a map, and a score. The open-world game is a 32K cartridge that plays from a title through shifts of jobs in a town of sixty rooms, with a depot where pay buys vehicles and permits, four quests, a notebook, and saving to a SaveKey. Both games work and neither is final: the numbers in them are first guesses, to be changed after more play. There is a web page, a handbook for each game, two paintings, a box and labels for the arcade game, a model of the van to print, and four sets of sheets to print for the open-world game. [`MAKING-OF.md`](MAKING-OF.md) tells the order it all happened in.
 
 ## What generative AI models did
 
@@ -16,6 +16,7 @@ Some people in the Atari 2600 scene would rather not play or support games made 
 - **Site and manual.** Built the web page in [`site/`](site/) and wrote the arcade game's manual, [`site/manual.html`](site/manual.html), and the open-world game's, [`site/handbook-2.html`](site/handbook-2.html).
 - **The van model.** Wrote the 3D model of the van in [`model/`](model/) as an OpenSCAD file and built the STL from it. It has been looked at as pictures and has not been printed.
 - **Box and labels.** A generative image model painted the box picture, [`art/box.png`](art/box.png), and a model wrote [`tools/print_art.py`](tools/print_art.py), which sets the type and makes the box and cartridge labels in [`site/print/`](site/print/). A model picked the painting from six candidates.
+- **Things to print for the open-world game.** A model wrote [`tools/print_extras.py`](tools/print_extras.py), which draws the town map from the same data the cartridge is built from, and sets the firm's paperwork, the paper van and the driver's logbook. A model wrote their words and drew the van's net. They have been looked at as pictures of the pages and have not been printed or folded.
 
 More than one model may be used as the work goes on.
 

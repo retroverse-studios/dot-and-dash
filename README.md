@@ -29,6 +29,8 @@ A courier game for the **Atari 2600**. You drive the firm's van round a town of 
 | [`MAKING-OF.md`](MAKING-OF.md) | The order things happened in: the test cartridges, the options turned down, and what changed after playing each step |
 | [`AI-USE.md`](AI-USE.md) | Which parts generative AI models made, what Michael did, and how the work is checked |
 | [`site/manual.html`](site/manual.html) | The arcade game's manual, as the firm's handbook for drivers. [Read it on the site](https://dot-and-dash.retroverse.studio/manual.html) |
+| [`site/print/`](site/print/) | Things to print: the arcade game's box and labels (`tools/print_art.py`), and for the open-world game the town map, the firm's paperwork, a paper van and the driver's logbook (`tools/print_extras.py`) |
+| [`docs/ideas.md`](docs/ideas.md) | Ideas put aside for later, among them a board game |
 | [`TODO.md`](TODO.md) | Box, label, maps, a van to print |
 | [`art/README.md`](art/README.md) | The painting and how it was made |
 | [`site/`](site/) | The web page, published to GitHub Pages |

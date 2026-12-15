@@ -23,5 +23,8 @@ Asked for by Michael on 2026-12-12, beyond the games themselves.
 ## For the open-world game
 
 - [ ] Agree the specification (`docs/01-spec.md`), starting with its questions.
-- [ ] A printable map of the open-world town, as a PDF, once the town is drawn.
+- [x] A printable map of the open-world town, with a blank copy to fill in: `site/print/keywick-map.pdf`, made by `tools/print_extras.py`, 2026-12-15.
+- [x] The firm's paperwork, a paper van to cut and fold, and a driver's logbook: the same tool, the same day. None has been printed yet.
+- [ ] Print each sheet, build the paper van, and fix what does not fit.
+- [ ] Comics and a hints book for the quests.
 - [ ] Decide the cartridge. See "What the sibling projects say" in the spec: large 3E cartridges do not run on most flash carts.
