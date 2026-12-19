@@ -28,6 +28,10 @@ I am a long-time watcher of the 2600 scene who makes things with AI. I am not an
 
 I check the work by playing it: in Stella and in the browser, and on a real console once there is a cartridge to try. I do not review the code line by line. The automated checks below do that job.
 
+## The songs
+
+The songs on the games' pages, *Mind the Dots* for Dot & Dash and *Hale Watches* for Dot & Dash: The Open World, are not in the cartridges. Generative AI models wrote their words, each from its game's own documents, and made their music and singing. Michael Borck picked each one by ear from three takes. [How the songs were made](https://third-voice.retroverse.studio/making-of.html) is told in the Third Voice project, which keeps a song for each game.
+
 ## What AI did not make
 
 The tools: the [dasm](https://dasm-assembler.github.io/) assembler, the [Stella](https://stella-emu.github.io/) emulator, and [6502.ts](https://github.com/6502ts/6502.ts) by Christian Speckner, which runs the game on the web page. The SaveKey and AtariVox, and the earlier notes on how a game talks to them. The games this one learns from, credited with their makers in [`PRIOR-ART.md`](PRIOR-ART.md). No code, text, names, maps or artwork is taken from any of them.
